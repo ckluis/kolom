@@ -408,10 +408,7 @@ final class DiskMapModel: ObservableObject {
                     node.parent?.remove(node)
                     self.marks.unmark(node)
                     self.saveMarks()
-                    if self.selection === node { self.selection = nil }
-                    if let focus = self.focus, focus.lineage.contains(where: { $0 === node }) {
-                        self.focus = node.parent
-                    }
+                    self.forget(node)
                 }
                 self.removing = nil
                 self.refreshFreeSpace()
@@ -430,6 +427,19 @@ final class DiskMapModel: ObservableObject {
                 self.view?.invalidateLayout()
             }
         }
+    }
+
+    /// Lets go of a removed node and everything inside it, wherever it was selected or visited.
+    private func forget(_ node: DiskNode) {
+        func isInside(_ other: DiskNode?) -> Bool { other?.lineage.contains { $0 === node } == true }
+        if isInside(selection) { selection = nil }
+        if isInside(hover) { hover = nil }
+        if isInside(focus) { focus = node.parent }
+        backStack.removeAll { isInside($0) }
+        forwardStack.removeAll { isInside($0) }
+        // Going back to where we already are would do nothing.
+        while let last = backStack.last, last === focus { backStack.removeLast() }
+        while let last = forwardStack.last, last === focus { forwardStack.removeLast() }
     }
 
     private func currentAvailable() -> UInt64? {
