@@ -81,6 +81,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             case 4: self.openPalette()
             case 5: self.model.showDesktop()
             case 6: self.openAsk()
+            case 7, 8:
+                // The window in use, wherever the pointer is.
+                if let window = self.model.commandWindow {
+                    self.model.resizeColumn(window, id == 7 ? .narrower : .wider)
+                }
             case 10...18: self.model.focusOrdinal(Int(id - 10))
             default: break
             }

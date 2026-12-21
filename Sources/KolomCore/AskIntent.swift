@@ -9,6 +9,7 @@ public enum AskAction: Equatable {
     case column(next: Bool, display: Int)
     case focus(app: String)
     case move(display: Int)
+    case resize(ColumnResize)
     case theme(String)
     case undoGrid, pause, guide, performance
 }
@@ -20,12 +21,13 @@ public enum AskOutcome: Equatable {
 
 /// The actions the model may choose, in the order its instructions list them.
 public let askActions = [
-    "grid", "desktop", "nextColumn", "previousColumn", "focusApp", "moveWindow", "theme", "undoGrid", "pause",
+    "grid", "desktop", "nextColumn", "previousColumn", "focusApp", "moveWindow", "resizeColumn", "theme", "undoGrid", "pause",
     "guide", "performance", "unknown",
 ]
 public let askThemes = ["Light", "Dark", "Wallpaper"]
+public let askSizes = ["Narrower", "Wider"] + ColumnShare.allCases.map(\.rawValue)
 public let askExamples = [
-    "3×2 terminals on screen 2", "show the desktop", "focus Safari", "move this window to screen 1",
+    "3×2 terminals on screen 2", "show the desktop", "focus Safari", "make this half the screen", "move this window to screen 1",
     "dark theme", "undo that grid",
 ]
 
@@ -70,6 +72,16 @@ public func resolveAsk(_ fields: [String: Any], text: String = "", displays: Int
     case "moveWindow":
         guard named != nil else { return .explain("Which screen should the window move to?") }
         return .run(.move(display: display))
+    case "resizeColumn":
+        let size = (fields["size"] as? String ?? "").lowercased()
+        // As with grids, a share written in the text wins over the model's.
+        if let written = writtenShare(text) { return .run(.resize(.share(written))) }
+        if size == "narrower" { return .run(.resize(.narrower)) }
+        if size == "wider" { return .run(.resize(.wider)) }
+        guard let share = ColumnShare.allCases.first(where: { $0.rawValue.lowercased() == size }) else {
+            return .explain("Say how wide: wider, narrower, a third, half, two thirds or the whole screen.")
+        }
+        return .run(.resize(.share(share)))
     case "theme":
         guard let theme = askThemes.first(where: { $0.lowercased() == (fields["theme"] as? String)?.lowercased() })
         else { return .explain("Kolom has Light, Dark and Wallpaper themes.") }
@@ -79,7 +91,7 @@ public func resolveAsk(_ fields: [String: Any], text: String = "", displays: Int
     case "guide": return .run(.guide)
     case "performance": return .run(.performance)
     default:
-        return .explain("I can make Terminal grids, scroll, focus apps, move windows and change the theme. Try “3×2 terminals on screen 2”.")
+        return .explain("I can make Terminal grids, scroll, focus apps, move and resize windows and change the theme. Try “3×2 terminals on screen 2”.")
     }
 }
 
@@ -90,6 +102,15 @@ public func writtenGridSize(_ text: String) -> (columns: Int, rows: Int)? {
     else { return nil }
     let numbers = text[match].split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
     return numbers.count == 2 ? (numbers[0], numbers[1]) : nil
+}
+
+/// "a third", "2/3" or "half" in the text.
+public func writtenShare(_ text: String) -> ColumnShare? {
+    let words: [(String, ColumnShare)] = [
+        (#"\btwo[ -]thirds\b|\b2/3\b|⅔"#, .twoThirds), (#"\bthree[ -]quarters\b|\b3/4\b|¾"#, .threeQuarters),
+        (#"\bthird\b|\b1/3\b|⅓"#, .third), (#"\bquarter\b|\b1/4\b|¼"#, .quarter), (#"\bhalf\b|\b1/2\b|½"#, .half),
+    ]
+    return words.first { text.range(of: $0.0, options: [.regularExpression, .caseInsensitive]) != nil }?.1
 }
 
 /// Exactly `count` cells, as square as possible, wider than tall.

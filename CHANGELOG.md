@@ -1,3 +1,8 @@
+## 0.2.32 — 2026-12-21
+
+- **New windows open beside the column you are using** instead of at the far end of the strip. If you have swiped away from it, they open beside the column you are looking at; at the desktop they join the end. A grid is never split.
+- **⌃⌥← and ⌃⌥→ make a column narrower or wider.** The sizes fill the screen exactly together (two halves, a third beside two thirds; quarters on wide displays), and the width you dragged yourself stays one of the stops. The rail's **Column width** menu offers the same sizes instead of fixed point widths, Kolom commands has both steps, and Ask Kolom understands "make this half the screen".
+
 ## 0.2.31 — 2026-12-21
 
 - **The website's front page is rebuilt.** A strip you can move yourself at the top, a larger demo with its instructions above the screen, the shortcuts, pictures for displays, Ask Kolom, the Disk Map and the app queues, and answers to the usual questions before installing. The app itself is unchanged.

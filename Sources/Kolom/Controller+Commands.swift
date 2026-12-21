@@ -179,6 +179,19 @@ extension KolomController {
         apply()
         saveLayout()
     }
+    /// A step or a share of the screen, for the shortcuts, the menus and Ask Kolom.
+    /// Returns false when the column already has that width.
+    @discardableResult func resizeColumn(_ id: String, _ resize: ColumnResize) -> Bool {
+        guard !agentBusy, demo || acting, let d = displayForWindow(id) else { return false }
+        let area = viewport(d).width
+        guard workspaces[d.id]?.resizeColumn(id, resize, viewportWidth: area) == true else { return false }
+        animation?.invalidate()
+        animation = nil
+        workspaces[d.id]?.reveal(id, viewportWidth: area)
+        apply()
+        saveLayout()
+        return true
+    }
     func height(_ id: String, _ value: Double) {
         guard let d = displayForWindow(id) else { return }
         workspaces[d.id]?.setHeight(id, height: value, availableHeight: viewport(d).height)

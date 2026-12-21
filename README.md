@@ -25,7 +25,7 @@
 
 ---
 
-Windows pile up. Kolom lines them up instead: each window gets a column in a strip that scrolls sideways, new windows join the strip, nothing overlaps, and two fingers take you anywhere. These are your real app windows, moved through the public Accessibility API. There is no fake desktop, and your title bars, Dock and menu bar stay as they are.
+Windows pile up. Kolom lines them up instead: each window gets a column in a strip that scrolls sideways, new windows open beside the one you are using, nothing overlaps, and two fingers take you anywhere. These are your real app windows, moved through the public Accessibility API. There is no fake desktop, and your title bars, Dock and menu bar stay as they are.
 
 <p align="center">
   <img src="docs/media/strip.png" alt="A Mac with Kolom's rail on the left and a strip of app windows in columns" width="760"><br>
@@ -78,6 +78,7 @@ Press **⌥K** and say what you want:
 | `3×2 terminals on screen 2` | opens six Terminal windows in a 3×2 grid on your second screen |
 | `8 terminals` | a 4×2 grid on the screen under your pointer |
 | `focus Safari` | brings Safari's window into view |
+| `make this half the screen` · `wider` | resizes the focused window's column |
 | `move this window to screen 1` | moves the focused window to your first screen |
 | `show the desktop` · `next column` | scrolls the strip |
 | `dark theme` · `undo that grid` · `pause` | does exactly that |
@@ -100,6 +101,7 @@ Screens are numbered left to right as they stand on your desk; the bar shows the
 | ⌥1 … ⌥9 | focus a window |
 | ⌥D | scroll to the desktop |
 | ⌥K | Ask Kolom |
+| ⌃⌥← / ⌃⌥→ | narrower / wider column: a third, half, two thirds, the whole screen, and the width you dragged |
 | ⌃⌥K | move the focused window: before, after, above, below, another display |
 | ⌥M | Kolom commands |
 
