@@ -15,10 +15,24 @@ struct DisplayModel: Identifiable {
     }
 }
 final class KolomController: ObservableObject {
-    @Published var workspaces: [String: Workspace] = [:]
+    /// Published by hand: every rail redraws on a change, and none shows the scroll
+    /// position, or the sizes a drag passes through (the command shelf does).
+    var workspaces: [String: Workspace] = [:] {
+        willSet {
+            let sizesShown = !interacting || commandDisplay != nil
+            let same =
+                newValue.count == workspaces.count
+                && newValue.allSatisfy { id, space in
+                    guard let old = workspaces[id] else { return false }
+                    return sizesShown ? old.matchesIgnoringOffset(space) : old.matchesIgnoringSizes(space)
+                }
+            if !same { objectWillChange.send() }
+        }
+    }
     @Published var windows: [String: NativeWindow] = [:]
     @Published var displays: [DisplayModel] = []
-    @Published var activeDisplay = ""
+    /// Set again by every scroll event, nearly always to the same display.
+    var activeDisplay = "" { willSet { if newValue != activeDisplay { objectWillChange.send() } } }
     @Published var enabled = false
     @Published var demo = true
     @Published var commandDisplay: String?
@@ -47,6 +61,8 @@ final class KolomController: ObservableObject {
     @Published var excludedBundles: Set<String> = []
     var showPalette: (() -> Void)?
     var layoutChanged: (() -> Void)?
+    /// How long scroll events waited for Kolom, for the live state.
+    var scrollTapReport: (() -> [String: Any])?
     let bridge = AccessibilityBridge()
     var originals: [String: OriginalWindow] = [:]
     var parked: Set<String> = []
@@ -64,6 +80,8 @@ final class KolomController: ObservableObject {
     var applying = false
     var interacting = false
     var scrollingUntil = Date.distantPast
+    /// The strip is scrolling, animating or being resized: each frame is followed by another.
+    var inMotion: Bool { interacting || Date() < scrollingUntil }
     var scrollDelta: Double = 0
     var scrollDisplay: String?
     var scrollScheduled = false

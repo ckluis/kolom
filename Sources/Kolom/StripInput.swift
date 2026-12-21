@@ -15,6 +15,14 @@ final class StripInput {
     /// The last answer, for the rest of a gesture the main thread is late for. Tap thread only.
     private var lastAnswer = (consumed: false, time: Date.distantPast)
     private static let patience = 0.05
+    private var events = 0
+    private var slowest: Double = 0
+    /// Scrolls seen since the start, and the longest one waited here, in milliseconds.
+    var report: [String: Any] {
+        lock.lock()
+        defer { lock.unlock() }
+        return ["events": events, "slowestMs": (slowest * 10).rounded() / 10]
+    }
     func start() {
         lock.lock()
         defer { lock.unlock() }
@@ -31,7 +39,14 @@ final class StripInput {
                     input.lock.unlock()
                     return Unmanaged.passUnretained(event)
                 }
-                return input.takes(event) ? nil : Unmanaged.passUnretained(event)
+                let start = DispatchTime.now().uptimeNanoseconds
+                let taken = input.takes(event)
+                let waited = Double(DispatchTime.now().uptimeNanoseconds - start) / 1e6
+                input.lock.lock()
+                input.events += 1
+                input.slowest = max(input.slowest, waited)
+                input.lock.unlock()
+                return taken ? nil : Unmanaged.passUnretained(event)
             }, userInfo: Unmanaged.passUnretained(self).toOpaque())
         guard let created, let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, created, 0) else {
             onUnavailable?()
@@ -122,6 +137,8 @@ final class ResizeHandle: NSView {
     var changed: ((Double) -> Void)?
     var ended: (() -> Void)?
     var vertical = false
+    /// The display and window the closures here act on.
+    var subject = ""
     var sample: ((String, Double, Double) -> Void)?
     private(set) var isDragging = false
     private var origin = NSPoint.zero

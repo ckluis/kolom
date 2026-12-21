@@ -51,6 +51,17 @@ public struct Workspace: Codable, Equatable {
         self.columns = columns
         self.focus = focus
     }
+    /// Same windows, sizes and focus; only the scroll position may differ.
+    public func matchesIgnoringOffset(_ other: Workspace) -> Bool {
+        focus == other.focus && columns == other.columns
+    }
+    /// Same windows in the same places; column widths and stack heights may differ too.
+    public func matchesIgnoringSizes(_ other: Workspace) -> Bool {
+        focus == other.focus && columns.count == other.columns.count
+            && zip(columns, other.columns).allSatisfy { a, b in
+                a.id == b.id && a.tiles.count == b.tiles.count && zip(a.tiles, b.tiles).allSatisfy { $0.id == $1.id }
+            }
+    }
     public var windowIDs: [String] { columns.flatMap { $0.tiles.map(\.id) } }
     public func columnIndex(_ id: String) -> Int? { columns.firstIndex { $0.tiles.contains { $0.id == id } } }
     public mutating func reconcile(_ ids: [String], defaultWidth: Double) {

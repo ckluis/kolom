@@ -1,3 +1,9 @@
+## 0.2.26 — 2026-12-21
+
+- **Less work per frame while the strip moves.** Each frame of a scroll, a strip animation or a handle drag redrew the rails on every display, raised every panel, rebuilt every handle and checked the wallpaper. A frame now moves the handles and nothing else; the rest runs when something it shows has changed.
+- The resize log is written once per drag instead of on every step.
+- `live-state.json` reports how long scroll events waited for Kolom (`scrollTap`).
+
 ## 0.2.25 — 2026-12-21
 
 - **A busy app no longer holds up scrolling and dragging.** Kolom sent each window its new frame from its main thread and waited for the app to answer, up to half a second per window. Each app now has a queue of its own, so a slow one delays only its own windows. When frames come faster than an app can take them, it gets the newest and skips the ones between.
