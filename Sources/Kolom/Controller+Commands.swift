@@ -201,7 +201,7 @@ extension KolomController {
         for other in windows.values where other.bundleID == w.bundleID {
             if let original = originals[other.id] {
                 _ = bridge.minimize(other, false)
-                _ = bridge.setFrame(other, original.frame)
+                bridge.setFrame(other, original.frame)
                 originals.removeValue(forKey: other.id)
             }
             parked.remove(other.id)

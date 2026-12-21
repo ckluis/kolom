@@ -256,7 +256,7 @@ extension KolomController {
                 // Restoration may wait longer than the 0.5 s default for slow apps.
                 AXUIElementSetMessagingTimeout(target.0.element, 3)
                 _ = self.bridge.minimize(target.0, false)
-                _ = self.bridge.setFrame(target.0, target.1)
+                self.bridge.setFrame(target.0, target.1, wait: true)
             }
             DispatchQueue.main.asyncAfter(deadline: .now() + (pass == 0 ? 0.25 : 0.5)) {
                 var failures: [String: (NativeWindow, CGRect, Bool)] = [:]

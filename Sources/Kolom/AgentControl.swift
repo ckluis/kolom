@@ -405,7 +405,7 @@ final class AgentControl {
                         let provisional = CGRect(
                             x: area.minX + Double(index / op.rows) * (width + 16),
                             y: area.minY + Double(index % op.rows) * (height + 16), width: width, height: height)
-                        _ = self.model.bridge.setFrame(window, provisional)
+                        self.model.bridge.setFrame(window, provisional)
                     }
                 }
                 if self.canContinue() { self.createNext() }
