@@ -145,7 +145,7 @@ struct GuideView: View {
         card("Try one", symbol: "sparkles") {
             examples([
                 "3×2 terminals on screen \(screens.count > 1 ? 2 : 1)", "8 terminals", "show the desktop",
-                "focus Safari", "next column", "move this window to screen 1", "dark theme", "undo that grid",
+                "focus Safari", "next column", "make this half the screen", "move this window to screen 1", "dark theme", "undo that grid",
             ])
         }
         card("Your screens", symbol: "display.2") {
@@ -172,11 +172,13 @@ struct GuideView: View {
         keys([
             ("Drag an icon onto another", "stack them in one column (up to three); drop on the top or bottom edge to place before or after"),
             ("Drag an icon to another rail", "move the window to that display"),
+            ("⌃⌥← / ⌃⌥→", "narrower / wider: sizes that fill the screen together, and the width you dragged"),
             ("Drag a column edge", "change its width; drag a divider for heights"),
-            ("Right-click a rail icon", "widths, Fill display, Separate, Leave unmanaged, Close"),
+            ("Right-click a rail icon", "widths, Separate, Leave unmanaged, Close"),
             ("⌃⌥K", "arrange the focused window"),
             ("⌥M", "Kolom commands"),
         ])
+        note("A new window opens beside the column you are using, or beside the one you are looking at if you swiped away. At the desktop it joins the end of the strip.")
         note("The readings at the bottom of each rail are CPU, memory and network; click them for Performance.")
     }
 

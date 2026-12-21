@@ -74,6 +74,7 @@ Kolom checks the system trust result and, when necessary, performs a read-only c
 - Optional Kolom command sidebar. It contains Kolom's commands; original app menus stay native.
 - Searchable placement palette with before / after / above / below destinations and keyboard selection.
 - Native AX notifications plus periodic reconciliation for new, closed, focused and resized windows. Every 1.5 seconds Kolom compares the WindowServer's list of on-screen windows with the last one, and asks the apps themselves only when it differs, something is unsettled, or 15 seconds have passed (0.2.24).
+- A new window opens after the column in use; if that is scrolled out of view, after the column nearest the middle of the viewport; at the desktop, at the end. Grids are not split (0.2.32).
 - App exclusions, pause / restore, and on-disk interrupted-session recovery.
 
 ## Shortcuts
@@ -86,6 +87,7 @@ Kolom checks the system trust result and, when necessary, performs a read-only c
 | Option M | Toggle Kolom command sidebar |
 | Option K | Ask Kolom |
 | Control Option K | Open placement palette globally |
+| Control Option Left / Right | Narrower / wider column. The stops are a third, half, two thirds and the whole viewport (quarters too on wide displays), sized so that they fill it together with their gaps, plus the width last set by hand (0.2.32) |
 | Command K | Open placement palette while Kolom is active |
 | Escape | Close placement palette |
 
@@ -99,7 +101,7 @@ This is the first native implementation, not a production-tested replacement des
 - App-imposed minimum sizes can constrain stacking. Some applications decline AX moves / resizes; Kolom surfaces the failure rather than claiming it succeeded.
 - The native window title bars and traffic-light controls remain. Kolom cannot remove another application's chrome through the public Accessibility API.
 - A Space switch suspends management (0.2.14): the layout stays as it is, the rails hide, nothing moves, and Kolom resumes when you return. Without the WindowServer's Space list (see Spaces below) it pauses and restores, as before. Monitor disconnects move surviving columns to the primary display and reconnects return remembered windows. Full-screen windows, dialogs, nonresizable windows and hidden apps are excluded.
-- Layouts persist for the same still-running windows using process / WindowServer IDs. Relaunched apps receive new window identities and are appended, not guessed from document titles.
+- Layouts persist for the same still-running windows using process / WindowServer IDs. Relaunched apps receive new window identities and are placed as new windows, not guessed from document titles.
 - Recovery can restore still-existing windows in still-running apps. It cannot reopen closed documents. Recovery records are kept when an app declines restoration.
 - Voice input and thumbnails are not included in this V1 alpha. Typed requests via Ask Kolom use Foundation Models on macOS 26.
 

@@ -134,14 +134,14 @@ struct RailView: View {
                     }
                     Button("Separate from stack") { model.unstack(id) }
                     Menu("Column width") {
-                        ForEach([360, 520, 680, 900, 1200, 1600], id: \.self) { width in
-                            Button("\(width) pt") { model.width(id, Double(width)) }
-                        }
-                        Button("Fill display") {
-                            if let d = model.displays.first(where: { $0.id == displayID }) {
-                                model.width(id, model.viewport(d).width)
+                        if let d = model.displays.first(where: { $0.id == displayID }) {
+                            ForEach(ColumnShare.offered(viewport: model.viewport(d).width), id: \.self) { share in
+                                Button(share.label) { model.resizeColumn(id, .share(share)) }
                             }
                         }
+                        Divider()
+                        Button("Narrower · ⌃⌥←") { model.resizeColumn(id, .narrower) }
+                        Button("Wider · ⌃⌥→") { model.resizeColumn(id, .wider) }
                     }
                     Menu("Move to display") {
                         ForEach(model.displays) { display in
@@ -222,6 +222,8 @@ struct CommandsView: View {
                         }
                         caption("ARRANGE")
                         command("Separate from stack", "") { model.unstack(id) }
+                        command("Narrower column", "⌃⌥←") { model.resizeColumn(id, .narrower) }
+                        command("Wider column", "⌃⌥→") { model.resizeColumn(id, .wider) }
                         Text("Shared column width").font(.system(size: 11)).padding(.top, 8)
                         Slider(
                             value: Binding(

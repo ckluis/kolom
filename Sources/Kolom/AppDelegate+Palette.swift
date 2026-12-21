@@ -174,6 +174,10 @@ extension AppDelegate {
             guard model.displayForWindow(source)?.id != d.id else { return done(false, "\(window.appName) is already on \(d.name).") }
             model.transfer(source, to: d.id)
             return done(true, "Moved \(window.appName) to \(d.name)")
+        case .resize(let resize):
+            guard let source, let window = model.windows[source] else { return done(false, "There is no focused window to resize.") }
+            guard model.resizeColumn(source, resize) else { return done(false, "\(window.appName) already has that width.") }
+            return done(true, "Resized \(window.appName)")
         case .undoGrid:
             let reply = agent?.undoLatestForUser() ?? [:]
             guard reply["ok"] as? Bool == true else { return done(false, reply["error"] as? String ?? "Nothing to undo.") }

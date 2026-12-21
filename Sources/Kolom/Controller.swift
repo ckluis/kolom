@@ -616,7 +616,9 @@ final class KolomController: ObservableObject {
             }
             var space = workspaces[d.id] ?? Workspace()
             let before = space
-            space.reconcile(ids, defaultWidth: min(640, max(300, viewport(d).width * 0.55)))
+            space.reconcile(
+                ids, defaultWidth: min(640, max(300, viewport(d).width * 0.55)),
+                viewportWidth: force ? nil : viewport(d).width)
             for id in before.windowIDs where !space.windowIDs.contains(id) {
                 if let slot = before.slot(of: id) { departed[id] = (d.id, slot, Date()) }
             }

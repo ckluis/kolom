@@ -16,6 +16,8 @@ public struct Column: Codable, Equatable, Identifiable {
     public var gridID: UUID?
     public var gridName: String?
     public var gridRows: Int?
+    /// The width the user gave it by hand, one of the stops when stepping through sizes.
+    public var ownWidth: Double?
     public init(width: Double = 600, tiles: [Tile]) {
         id = UUID()
         self.width = width
@@ -64,12 +66,18 @@ public struct Workspace: Codable, Equatable {
     }
     public var windowIDs: [String] { columns.flatMap { $0.tiles.map(\.id) } }
     public func columnIndex(_ id: String) -> Int? { columns.firstIndex { $0.tiles.contains { $0.id == id } } }
-    public mutating func reconcile(_ ids: [String], defaultWidth: Double) {
+    /// `viewportWidth`, when given, opens new windows beside the column in use instead of
+    /// at the end of the strip (see `openingIndex`).
+    public mutating func reconcile(_ ids: [String], defaultWidth: Double, viewportWidth: Double? = nil) {
         let valid = Set(ids)
         for i in columns.indices { columns[i].tiles.removeAll { !valid.contains($0.id) } }
         columns.removeAll { $0.tiles.isEmpty }
         var known = Set(windowIDs)
-        for id in ids where known.insert(id).inserted { columns.append(Column(width: defaultWidth, tiles: [Tile(id)])) }
+        var next = viewportWidth.map { openingIndex(viewportWidth: $0) } ?? columns.count
+        for id in ids where known.insert(id).inserted {
+            columns.insert(Column(width: defaultWidth, tiles: [Tile(id)]), at: next)
+            next += 1
+        }
         if focus == nil || !valid.contains(focus!) { focus = windowIDs.first }
     }
     @discardableResult public mutating func remove(_ id: String) -> Tile? {
@@ -86,9 +94,12 @@ public struct Workspace: Codable, Equatable {
             if old != dest && columns[dest].tiles.count >= (columns[dest].gridRows ?? 3) { return false }
         }
         let width = columns[old].width
+        let ownWidth = columns[old].ownWidth
         guard let tile = remove(source), let c = columnIndex(target) else { return false }
         if placement == .before || placement == .after {
-            columns.insert(Column(width: width, tiles: [tile]), at: c + (placement == .after ? 1 : 0))
+            var column = Column(width: width, tiles: [tile])
+            column.ownWidth = ownWidth
+            columns.insert(column, at: c + (placement == .after ? 1 : 0))
         } else {
             let index = columns[c].tiles.firstIndex { $0.id == target }!
             var stackedTile = tile
@@ -154,6 +165,7 @@ public struct Workspace: Codable, Equatable {
         let group = columns[c].gridID
         for i in columns.indices where i == c || (group != nil && columns[i].gridID == group) {
             columns[i].width = value
+            columns[i].ownWidth = value
         }
     }
     /// If an app rejects a narrower request, reserve its actual width for the

@@ -51,6 +51,8 @@ enum AskInterpreter {
             nextColumn: scroll forward one column. previousColumn: scroll back one column ("back", "previous", "left").
             focusApp: bring an app's window into view; set app to the app name.
             moveWindow: move the focused window to another screen; set display.
+            resizeColumn: change the focused window's width. Set size to Narrower or Wider, or to the share of \
+            the screen asked for: Quarter, Third, Half, TwoThirds, ThreeQuarters or Full ("fill the screen").
             theme: set theme to Light, Dark or Wallpaper.
             undoGrid: remove the last grid. pause: pause Kolom and put every window back.
             guide: open Kolom's guide, also for help or how-to questions. performance: open the performance dashboard.
@@ -74,6 +76,9 @@ enum AskInterpreter {
                         .init(name: "count", schema: DynamicGenerationSchema(type: Int.self), isOptional: true),
                         .init(name: "display", schema: DynamicGenerationSchema(type: Int.self), isOptional: true),
                         .init(name: "app", schema: DynamicGenerationSchema(type: String.self), isOptional: true),
+                        .init(
+                            name: "size", schema: DynamicGenerationSchema(type: String.self, guides: [.anyOf(askSizes)]),
+                            isOptional: true),
                         .init(
                             name: "theme", schema: DynamicGenerationSchema(type: String.self, guides: [.anyOf(askThemes)]),
                             isOptional: true),

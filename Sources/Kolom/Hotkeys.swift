@@ -29,6 +29,8 @@ final class Hotkeys {
             (3, UInt32(kVK_ANSI_M), UInt32(optionKey), "Option M"),
             (4, UInt32(kVK_ANSI_K), UInt32(controlKey | optionKey), "Control Option K"),
             (6, UInt32(kVK_ANSI_K), UInt32(optionKey), "Option K"),
+            (7, UInt32(kVK_LeftArrow), UInt32(controlKey | optionKey), "Control Option Left"),
+            (8, UInt32(kVK_RightArrow), UInt32(controlKey | optionKey), "Control Option Right"),
         ]
         let digits = [
             kVK_ANSI_1, kVK_ANSI_2, kVK_ANSI_3, kVK_ANSI_4, kVK_ANSI_5, kVK_ANSI_6, kVK_ANSI_7, kVK_ANSI_8, kVK_ANSI_9,
