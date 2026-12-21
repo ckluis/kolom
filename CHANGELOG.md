@@ -1,3 +1,10 @@
+## 0.2.23 — 2026-12-21
+
+- **Dragging to resize works from the whole handle.** Column and stack handles are 10 points wide, but macOS gives a clear panel clicks only where it has drawn, so only the 2 × 48 point grip took them and the rest fell through to the window. The whole handle now takes the drag, and its grip lights up under the pointer.
+- **Dragging a window's own edge is no longer undone.** macOS takes edge presses up to about 4 points outside a window; Kolom counted only presses inside it, took the rest for the app changing its own size, and put the old size back. The WindowServer now says which window a press lands on.
+- A drag released while Kolom cannot judge it yet (just after scrolling, or before the app reports its new size) is kept for up to a second instead of forgotten.
+- A window whose edge passes the screen's edge follows the handle while it is dragged. Each step used to cancel the delayed resize of the one before, so the window changed size only when the pointer paused.
+
 ## 0.2.22 — 2026-11-11
 
 - **Leaving full screen keeps the strip's widths.** Full screen gives a window a Space of its own, and macOS removes that Space as it shows the one beneath. When Kolom read the Spaces after the removal, it took the missing Space for a renumbering and kept the full-screen Space's empty strip, so the windows of the strip beneath (cmux and Safari, `display-trace.json` 18:18) came back as new 640-point columns. The strip beneath now returns as it was, with any window opened in full screen after it. Whether it worked depended on timing: the same exit four minutes earlier was read before the removal and kept its widths.

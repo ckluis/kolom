@@ -31,6 +31,7 @@ final class SmokeTest {
     private let output: URL
     private var steps: [Step] = []
     private var results: [[String: Any]] = []
+    private var handlePanel: NSPanel?
     private var tree: URL { output.appendingPathComponent("tree", isDirectory: true) }
     /// Each display's desktop picture when the run began; a smoke run must leave them be.
     private var desktops: [String: String] = [:]
@@ -137,6 +138,32 @@ final class SmokeTest {
                     let rendered = self.render(self.delegate.guidePanel, "guide")
                     self.model.toggleGuide()
                     return rendered
+                }),
+            Step(
+                name: "resize handle takes clicks on its whole area", timeout: 5,
+                action: {
+                    guard let area = NSScreen.screens.first?.visibleFrame else { return }
+                    let panel = self.delegate.makeHandlePanel()
+                    panel.contentView = ResizeHandle()
+                    panel.setFrame(
+                        NSRect(x: area.maxX - 200, y: area.midY - 150, width: 10, height: 300), display: true)
+                    panel.orderFrontRegardless()
+                    self.handlePanel = panel
+                },
+                done: {
+                    guard let panel = self.handlePanel else { return false }
+                    return (0..<10).allSatisfy { x in
+                        stride(from: 5, to: 300, by: 10).allSatisfy { y in
+                            NSWindow.windowNumber(
+                                at: NSPoint(x: panel.frame.minX + Double(x) + 0.5, y: panel.frame.minY + Double(y)),
+                                belowWindowWithWindowNumber: 0) == panel.windowNumber
+                        }
+                    }
+                },
+                check: {
+                    self.handlePanel?.close()
+                    self.handlePanel = nil
+                    return nil
                 }),
             Step(
                 name: "desktop pictures untouched", timeout: 2, action: {}, done: { true },

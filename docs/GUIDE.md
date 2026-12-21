@@ -67,7 +67,7 @@ Kolom checks the system trust result and, when necessary, performs a read-only c
 - Shared-width vertical stacks of up to three windows.
 - Drag an icon onto another to stack; its upper or lower edge inserts before or after. Drop indicators identify the destination.
 - Drag native rail icons to arrange windows. Kolom also adopts real window edge resizing and title-bar movement after you release the mouse.
-- Drag the column’s right-edge handle or resize a real window horizontally to update its entire column. The command shelf includes shared-width and stack-height sliders.
+- Drag the column’s right-edge handle (anywhere along it, not only its grip) or resize a real window horizontally to update its entire column. The command shelf includes shared-width and stack-height sliders.
 - A desktop destination spans 110% of the usable viewport. An experimental physical buffer is off by default: live tests showed macOS pulls several apps back onto another monitor, increasing the visible sliver from 6 to 40 points. This is not a clipping solution.
 - Continuous horizontal scrolling; Option or Shift plus vertical scrolling also moves the strip. Ordinary vertical scrolling stays inside applications.
 - Move windows between displays using the context menu or placement palette.

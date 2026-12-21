@@ -64,6 +64,17 @@ final class ResizeHandle: NSView {
     private var startingValue: Double = 0
     private var lastDelta: Double = 0
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    /// Kolom is not the active app, so its cursor may not show: the grip lights up too.
+    private var hovering = false { didSet { if hovering != oldValue { needsDisplay = true } } }
+    override func updateTrackingAreas() {
+        super.updateTrackingAreas()
+        trackingAreas.forEach(removeTrackingArea)
+        addTrackingArea(
+            NSTrackingArea(
+                rect: .zero, options: [.mouseEnteredAndExited, .activeAlways, .inVisibleRect], owner: self))
+    }
+    override func mouseEntered(with event: NSEvent) { hovering = true }
+    override func mouseExited(with event: NSEvent) { hovering = false }
     override func resetCursorRects() { addCursorRect(bounds, cursor: vertical ? .resizeUpDown : .resizeLeftRight) }
     private func screenPoint(_ event: NSEvent) -> NSPoint {
         event.window?.convertPoint(toScreen: event.locationInWindow) ?? origin
@@ -105,11 +116,12 @@ final class ResizeHandle: NSView {
         ended?()
     }
     override func draw(_ dirtyRect: NSRect) {
-        NSColor(calibratedRed: 0.37, green: 0.50, blue: 0.29, alpha: 0.60).setFill()
+        NSColor(calibratedRed: 0.37, green: 0.50, blue: 0.29, alpha: hovering ? 1 : 0.60).setFill()
+        let half: CGFloat = hovering ? 2 : 1
         let rect =
             vertical
-            ? NSRect(x: bounds.midX - 24, y: bounds.midY - 1, width: 48, height: 2)
-            : NSRect(x: bounds.midX - 1, y: bounds.midY - 24, width: 2, height: 48)
-        NSBezierPath(roundedRect: rect, xRadius: 1, yRadius: 1).fill()
+            ? NSRect(x: bounds.midX - 24, y: bounds.midY - half, width: 48, height: half * 2)
+            : NSRect(x: bounds.midX - half, y: bounds.midY - 24, width: half * 2, height: 48)
+        NSBezierPath(roundedRect: rect, xRadius: half, yRadius: half).fill()
     }
 }

@@ -245,15 +245,7 @@ final class AccessibilityBridge {
         // AppKit may constrain the resize before the final position is applied.
         let top = Double(NSScreen.screens.first?.frame.maxY ?? 0)
         let screens = NSScreen.screens.map { accessibilityRect($0.frame, primaryTop: top) }
-        let currentScreen = screens.firstIndex { $0.contains(CGPoint(x: window.frame.midX, y: window.frame.midY)) }
-        let targetScreen = screens.firstIndex { $0.contains(CGPoint(x: frame.midX, y: frame.midY)) }
-        let growingAtEdge =
-            currentScreen.map { index in
-                let bounds = screens[index]
-                return (size.height > window.frame.height + 4 && window.frame.minY + size.height > bounds.maxY)
-                    || (size.width > window.frame.width + 4 && window.frame.minX + size.width > bounds.maxX)
-            } ?? false
-        if currentScreen != targetScreen || growingAtEdge {
+        if resizeNeedsStaging(from: window.frame, to: frame, screens: screens) {
             let moved = AXUIElementSetAttributeValue(window.element, kAXPositionAttribute as CFString, position)
             guard moved == .success else {
                 writeFailures.insert(window.id)
@@ -326,20 +318,21 @@ final class AccessibilityBridge {
         let rows = (CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]]) ?? []
         return Set(rows.compactMap { $0[kCGWindowNumber as String] as? UInt32 })
     }
-    /// The frontmost ordinary window under a point (Accessibility coordinates, top-left
-    /// origin), with its frame: what a click there lands on, focused or not.
+    /// The ordinary window a press at a point (Accessibility coordinates, top-left origin)
+    /// lands on, focused or not, with its frame. The WindowServer is asked because an edge
+    /// takes presses up to about 4 points outside the frame. Kolom's own panels and other
+    /// floating windows give nil.
     func windowUnder(_ point: CGPoint) -> (number: UInt32, frame: CGRect)? {
-        let rows =
-            (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
-                as? [[String: Any]]) ?? []
-        for row in rows where (row[kCGWindowLayer as String] as? Int) == 0 {
-            guard let number = row[kCGWindowNumber as String] as? UInt32,
-                let bounds = row[kCGWindowBounds as String] as? NSDictionary,
-                let frame = CGRect(dictionaryRepresentation: bounds), frame.contains(point)
-            else { continue }
-            return (number, frame)
-        }
-        return nil
+        let top = NSScreen.screens.first?.frame.maxY ?? 0
+        let number = NSWindow.windowNumber(
+            at: NSPoint(x: point.x, y: top - point.y), belowWindowWithWindowNumber: 0)
+        guard number > 0, let id = CGWindowID(exactly: number),
+            let row = (CGWindowListCopyWindowInfo([.optionIncludingWindow], id) as? [[String: Any]])?.first,
+            (row[kCGWindowLayer as String] as? Int) == 0,
+            let bounds = row[kCGWindowBounds as String] as? NSDictionary,
+            let frame = CGRect(dictionaryRepresentation: bounds)
+        else { return nil }
+        return (id, frame)
     }
     func isFullScreen(_ element: AXUIElement) -> Bool { (value(element, "AXFullScreen") as? Bool) == true }
     func isDestroyed(_ element: AXUIElement) -> Bool {

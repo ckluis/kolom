@@ -68,8 +68,7 @@ final class KolomController: ObservableObject {
     var scrollDisplay: String?
     var scrollScheduled = false
     var nativeMouseMonitor: Any?
-    var nativeGestureWindow: String?
-    var nativeGestureUntil = Date.distantPast
+    var nativeGesture = NativeGesture()
     var geometryFeedback = GeometryFeedback()
     var geometryDiagnostics: [[String: Any]] = []
     var resizeDiagnostics: [[String: Any]] = []
@@ -101,27 +100,22 @@ final class KolomController: ObservableObject {
             [weak self] event in
             guard let self, self.enabled else { return }
             if event.type == .leftMouseDown {
-                let mouse = NSEvent.mouseLocation
+                // Where the press was, not where the pointer is by now. Global events
+                // carry screen coordinates.
                 let top = NSScreen.screens.first?.frame.maxY ?? 0
-                let point = CGPoint(x: mouse.x, y: top - mouse.y)
+                let point = CGPoint(x: event.locationInWindow.x, y: top - event.locationInWindow.y)
                 // The window the press lands on, focused or not: dragging a background
                 // window by its title bar is the usual way to move one, and the press
-                // happens before it becomes focused. Toolbars with tabs (cmux, Safari)
-                // reach well below a plain 36-point title bar.
-                self.nativeGestureWindow = self.bridge.windowUnder(point).flatMap { hit in
-                    guard
-                        let id = self.windows.first(where: { entry in
-                            windowServerNumber(fromID: entry.key, pid: entry.value.pid) == hit.number
-                        })?.key, !self.offStrip.contains(id)
-                    else { return nil }
-                    let frame = hit.frame
-                    let border = point.x < frame.minX + 12 || point.x > frame.maxX - 12 || point.y > frame.maxY - 12
-                    let top = point.y < frame.minY + min(120, max(36, frame.height * 0.15))
-                    return border || top ? id : nil
+                // happens before it becomes focused.
+                let pressed = self.bridge.windowUnder(point).flatMap { hit -> String? in
+                    guard pressStartsWindowGesture(point, frame: hit.frame) else { return nil }
+                    return self.windows.first(where: { entry in
+                        windowServerNumber(fromID: entry.key, pid: entry.value.pid) == hit.number
+                    })?.key
                 }
-                self.nativeGestureUntil = .distantPast
+                self.nativeGesture.press(on: pressed.flatMap { self.offStrip.contains($0) ? nil : $0 })
             } else {
-                self.nativeGestureUntil = Date().addingTimeInterval(1)
+                self.nativeGesture.release(at: Date().timeIntervalSinceReferenceDate)
                 self.scheduleRefresh()
             }
         }
@@ -313,6 +307,9 @@ final class KolomController: ObservableObject {
         // Switch strips before listing windows: a Space notification can arrive after
         // a refresh has already seen the new Space's windows.
         syncSpaces()
+        // Read before listing windows: busy apps can make that outlast the gesture.
+        let gestureWindow = nativeGesture.released(at: Date().timeIntervalSinceReferenceDate)
+        var gesturePending = gestureWindow != nil
         let retained = windows
         let wasUnresponsive = bridge.unresponsivePIDs
         let discovered = bridge.discover(retaining: retained, adoptMinimized: true).filter {
@@ -403,6 +400,7 @@ final class KolomController: ObservableObject {
             Date() > displayIntentUntil && real.map(\.id) == displays.map(\.id)
             && real.map(\.screen?.frame) == displays.map(\.screen?.frame)
         if !force && Date().timeIntervalSince(lastApply) > 0.4 && Date() > scrollingUntil && displaysSettled {
+            gesturePending = false
             // Retained windows of busy apps carry stale frames; they are not readings.
             for w in found
             where w.pid != getpid() && !offStrip.contains(w.id) && !bridge.unresponsivePIDs.contains(w.pid)
@@ -410,8 +408,7 @@ final class KolomController: ObservableObject {
             {
                 guard let previous = expected[w.id], let display = displayForWindow(w.id) else { continue }
                 let resized = abs(w.frame.width - previous.width) > 4 || abs(w.frame.height - previous.height) > 4
-                let userGesture = nativeGestureWindow == w.id && Date() < nativeGestureUntil
-                if !userGesture {
+                if gestureWindow != w.id {
                     // AX success does not mean the app has finished adopting its size.
                     // Retry once after settling; never turn app constraints into a drag.
                     let decision = geometryFeedback.decision(
@@ -449,7 +446,11 @@ final class KolomController: ObservableObject {
                     changed = true
                 }
                 let moved = abs(w.frame.minX - previous.minX) > 30 || abs(w.frame.minY - previous.minY) > 30
-                if resized || moved { expected.removeValue(forKey: w.id) }
+                if resized || moved {
+                    expected.removeValue(forKey: w.id)
+                    // Until then the app may simply not have reported the drag yet.
+                    nativeGesture.finish()
+                }
                 if moved {
                     let point = CGPoint(x: w.frame.midX, y: w.frame.midY)
                     if let destination = displays.first(where: { $0.frame.contains(point) }),
@@ -484,10 +485,9 @@ final class KolomController: ObservableObject {
                 }
             }
         }
-        if Date() < nativeGestureUntil {
-            nativeGestureWindow = nil
-            nativeGestureUntil = .distantPast
-        }
+        // This pass could not judge the drag (scrolling, a recent layout): look again
+        // rather than let a later pass take it for the app refusing its size.
+        if gesturePending { DispatchQueue.main.async { [weak self] in self?.scheduleRefresh() } }
         for (id, w) in windows where w.pid != getpid() && fresh[id] == nil && originals[id] != nil {
             if NSRunningApplication(processIdentifier: w.pid) == nil || (bridge.isDestroyed(w.element) && !stillListed(w)) {
                 originals.removeValue(forKey: id)
@@ -650,7 +650,11 @@ final class KolomController: ObservableObject {
                 if expected[id] != physical || w.minimized {
                     let resize = expected[id]?.size != physical.size
                     traceWrites += 1
-                    if bridge.setFrame(w, physical, resize: resize) {
+                    // `windows` is not re-read while a handle is dragged; the last frame
+                    // sent says where the window is now.
+                    var current = w
+                    if let last = expected[id] { current.frame = last }
+                    if bridge.setFrame(current, physical, resize: resize) {
                         expected[id] = physical
                         geometryFeedback.recordWrite(id, frame: physical, time: Date().timeIntervalSinceReferenceDate)
                     }
