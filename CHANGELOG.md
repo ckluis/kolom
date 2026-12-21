@@ -1,3 +1,7 @@
+## 0.2.33 — 2026-12-21
+
+- **Fixed a crash in the Disk Map after removing a folder.** If something inside the removed folder was selected, the side panel could read a folder that was already gone. Removing a folder now also clears anything inside it from the selection and from Back and Forward.
+
 ## 0.2.32 — 2026-12-21
 
 - **New windows open beside the column you are using** instead of at the far end of the strip. If you have swiped away from it, they open beside the column you are looking at; at the desktop they join the end. A grid is never split.

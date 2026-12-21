@@ -110,6 +110,11 @@ final class SmokeTest {
                 action: {
                     guard let map = self.delegate.diskMapModel, let junk = map.root?.child(named: "junk") else { return }
                     map.toggleMark(junk)
+                    // Something inside it is selected, and it was visited, as after a look around.
+                    if let cache = junk.child(named: "cache"), let root = map.root {
+                        map.go(to: cache, select: nil)
+                        map.go(to: root, select: cache)
+                    }
                     if let root = map.root { map.toggleMark(root) }  // the mapped folder itself is refused
                     map.removeMarked(permanently: true)
                 },
@@ -127,6 +132,9 @@ final class SmokeTest {
                     }
                     guard self.delegate.diskMapModel?.root?.child(named: "junk") == nil else {
                         return "the map still shows the removed folder"
+                    }
+                    guard self.delegate.diskMapModel?.selection == nil, self.delegate.diskMapModel?.canGoBack == false else {
+                        return "something inside the removed folder is still selected or in the history"
                     }
                     return nil
                 }),

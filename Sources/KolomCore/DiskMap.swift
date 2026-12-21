@@ -50,8 +50,8 @@ public final class DiskNode {
     public enum Role { case folder, file, smallerFiles }
     public let name: String
     public let role: Role
-    /// Unowned: a parent always outlives its children, and a weak reference
-    /// costs a side table per node (hundreds of thousands on a whole disk).
+    /// Unowned, because a weak reference costs a side table per node (hundreds of
+    /// thousands on a whole disk). A folder clears it in its children when it goes.
     public internal(set) unowned(unsafe) var parent: DiskNode?
     /// Allocated bytes beneath (or of the file).
     public var size: UInt64 = 0
@@ -92,6 +92,9 @@ public final class DiskNode {
         self.role = role
         self.parent = parent
     }
+
+    /// Something may still hold a child (a selection, a tile) after its folder is gone.
+    deinit { for child in children where child.parent === self { child.parent = nil } }
 
     public var isFolder: Bool { role == .folder }
 
