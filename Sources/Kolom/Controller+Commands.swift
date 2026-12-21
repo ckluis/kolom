@@ -36,6 +36,7 @@ extension KolomController {
     }
     func endResize() {
         interacting = false
+        objectWillChange.send()
         scrollingUntil = Date().addingTimeInterval(0.5)
         layoutChanged?()
         saveLayout()

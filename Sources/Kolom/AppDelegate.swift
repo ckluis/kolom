@@ -58,6 +58,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             [weak self] _ in self?.syncAppearance()
         }
         model.layoutChanged = { [weak self] in self?.syncPanels() }
+        model.scrollTapReport = { [stripInput] in stripInput.report }
         DiskMapHost.open = { [weak self] target in self?.model.openDiskMap(target) }
         model.updates.changed = { [weak self] in
             self?.model.writeLiveState()

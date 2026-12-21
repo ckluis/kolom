@@ -1,4 +1,5 @@
 import AppKit
+import ApplicationServices
 import KolomCore
 
 /// `Kolom --smoke-test <folder>`: the built app opens its panels and drives them
@@ -32,6 +33,8 @@ final class SmokeTest {
     private var steps: [Step] = []
     private var results: [[String: Any]] = []
     private var handlePanel: NSPanel?
+    /// Processor time the strip's own panels took per frame of a scroll.
+    private var frameCost: Double?
     private var tree: URL { output.appendingPathComponent("tree", isDirectory: true) }
     /// Each display's desktop picture when the run began; a smoke run must leave them be.
     private var desktops: [String: String] = [:]
@@ -166,6 +169,9 @@ final class SmokeTest {
                     return nil
                 }),
             Step(
+                name: "rails and handles follow a scroll", timeout: 15, action: { self.scrollStrip(frames: 90) },
+                done: { self.frameCost != nil }, check: { self.checkStrip() }),
+            Step(
                 name: "desktop pictures untouched", timeout: 2, action: {}, done: { true },
                 check: {
                     let now = Self.desktopPictures()
@@ -173,6 +179,85 @@ final class SmokeTest {
                     return changed.isEmpty ? nil : "changed on \(changed.count) display(s)"
                 }),
         ]
+    }
+
+    /// Scrolls made-up strips on every display at 60 frames a second. No window is moved.
+    private func scrollStrip(frames: Int) {
+        let element = AXUIElementCreateApplication(getpid())
+        let icon = NSApp.applicationIconImage ?? NSImage(size: NSSize(width: 32, height: 32))
+        for d in model.displays {
+            var space = Workspace()
+            for c in 0..<6 {
+                let ids = (0..<(c == 2 ? 3 : 1)).map { "smoke:\(d.id):\(c):\($0)" }
+                for id in ids {
+                    model.windows[id] = NativeWindow(
+                        id: id, pid: getpid(), element: element, title: "Smoke \(id)", appName: "Smoke",
+                        bundleID: "smoke", icon: icon, frame: .zero, minimized: false)
+                }
+                space.columns.append(Column(width: 420 + Double(c) * 60, tiles: ids.map { Tile($0) }))
+            }
+            space.focus = space.windowIDs.first
+            model.workspaces[d.id] = space
+        }
+        delegate.syncStripPanels()
+        // The first drawing of the rails is not part of a scroll.
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) {
+            var frame = 0
+            let before = Self.processorTime()
+            let timer = Timer(timeInterval: 1.0 / 60, repeats: true) { timer in
+                frame += 1
+                self.model.scrollingUntil = Date().addingTimeInterval(0.8)
+                for d in self.model.displays { self.model.workspaces[d.id]?.offset = Double(frame) * 9 }
+                self.delegate.syncStripPanels()
+                if frame == frames {
+                    timer.invalidate()
+                    self.frameCost = (Self.processorTime() - before) / Double(frames) * 1000
+                }
+            }
+            RunLoop.main.add(timer, forMode: .common)
+        }
+    }
+    private func checkStrip() -> String? {
+        defer {
+            (delegate.railPanels.values.map { $0 as NSPanel } + delegate.resizePanels.values).forEach { $0.close() }
+            delegate.railPanels = [:]
+            delegate.resizePanels = [:]
+            for d in model.displays { model.workspaces[d.id] = Workspace() }
+            model.windows = model.windows.filter { !$0.key.hasPrefix("smoke:") }
+        }
+        print("smoke: strip panels took \(String(format: "%.2f", frameCost ?? 0)) ms of processor time per frame")
+        let top = NSScreen.screens.first?.frame.maxY ?? 0
+        var expected: [NSRect] = []
+        for d in model.displays {
+            guard delegate.railPanels[d.id]?.isVisible == true else { return "no rail on \(d.name)" }
+            guard let space = model.workspaces[d.id] else { return "no strip on \(d.name)" }
+            let area = model.viewport(d)
+            let frames = space.frames(in: area)
+            for column in space.columns {
+                if let edge = columnResizeHandleFrame(frames[column.tiles[0].id]!, viewport: area) {
+                    expected.append(NSRect(x: edge.minX, y: top - edge.maxY, width: edge.width, height: edge.height))
+                }
+            }
+        }
+        let shown = delegate.resizePanels.filter { $0.key.hasPrefix("width-") && $0.value.isVisible }.map(\.value.frame)
+        guard shown.count == expected.count else { return "\(shown.count) handles shown, \(expected.count) expected" }
+        for frame in expected
+        where !shown.contains(where: { abs($0.minX - frame.minX) <= 1 && abs($0.minY - frame.minY) <= 1 }) {
+            return "no handle at \(frame)"
+        }
+        // A handle reused for a moving column still resizes that column.
+        guard let d = model.displays.first, let column = model.workspaces[d.id]?.columns.first(where: {
+            delegate.resizePanels["width-" + $0.id.uuidString] != nil
+        }), let handle = delegate.resizePanels["width-" + column.id.uuidString]?.contentView as? ResizeHandle
+        else { return "no handle to try" }
+        guard handle.value?() == column.width else { return "the handle reports another width" }
+        return nil
+    }
+    private static func processorTime() -> Double {
+        var usage = rusage()
+        getrusage(RUSAGE_SELF, &usage)
+        func seconds(_ t: timeval) -> Double { Double(t.tv_sec) + Double(t.tv_usec) / 1e6 }
+        return seconds(usage.ru_utime) + seconds(usage.ru_stime)
     }
 
     static func desktopPictures() -> [String: String] {

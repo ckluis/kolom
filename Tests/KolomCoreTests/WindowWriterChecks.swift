@@ -122,3 +122,29 @@ func windowWriterChecks() throws {
     XCTAssertEqual(feedback.decision("a", actual: at(50), time: 12.7, userGesture: false), .retry)
     print("PASS: a slow app delays only its own windows, and every window ends at its newest frame and size")
 }
+
+/// Which strip changes the rails must redraw for.
+func railRedrawChecks() throws {
+    let strip = Workspace(columns: [
+        Column(width: 600, tiles: [Tile("a")]), Column(width: 400, tiles: [Tile("b"), Tile("c")]),
+    ], focus: "a")
+    var scrolled = strip
+    scrolled.offset = 240
+    XCTAssertTrue(strip.matchesIgnoringOffset(scrolled))
+    var resized = strip
+    resized.setWidth("a", 700)
+    resized.setHeight("b", height: 500, availableHeight: 900)
+    XCTAssertFalse(strip.matchesIgnoringOffset(resized))
+    XCTAssertTrue(strip.matchesIgnoringSizes(resized))
+    var refocused = strip
+    refocused.focus = "b"
+    var reordered = strip
+    XCTAssertTrue(reordered.move("c", to: "b", placement: .above))
+    var unstacked = strip
+    unstacked.extract("c")
+    for other in [refocused, reordered, unstacked, Workspace()] {
+        XCTAssertFalse(strip.matchesIgnoringOffset(other))
+        XCTAssertFalse(strip.matchesIgnoringSizes(other))
+    }
+    print("PASS: the rails redraw for windows, order and focus, not for scrolling or a drag's steps")
+}

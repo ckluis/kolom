@@ -68,6 +68,8 @@ extension KolomController {
             "delta": delta,
         ])
         if resizeDiagnostics.count > 64 { resizeDiagnostics.removeFirst(resizeDiagnostics.count - 64) }
+        // Written once per drag: a file on every step slowed the drag it records.
+        guard phase != "dragged" else { return }
         if let data = try? JSONSerialization.data(withJSONObject: resizeDiagnostics, options: [.sortedKeys]) {
             try? data.write(to: storage.appendingPathComponent("resize-feedback.json"), options: .atomic)
         }
@@ -142,6 +144,7 @@ extension KolomController {
             "agentBusy": agentBusy, "desktopColumnRatio": 1.1,
             "displayArrangement": arrangement.status, "pointerWarps": pointerRouter.warpCount,
             "isolateDisplays": isolateDisplays, "status": status, "parking": "per-display-safe-edge",
+            "scrollTap": scrollTapReport?() ?? NSNull(),
             "presentation": "native windows; displays kept apart while managing", "displays": rows,
         ]
         liveState = state
