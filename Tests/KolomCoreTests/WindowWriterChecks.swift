@@ -116,11 +116,16 @@ func windowWriterChecks() throws {
     Thread.sleep(forTimeInterval: 0.4)
     XCTAssertEqual(apps.steps("resumed"), [.size(wide.size), .size(wide.size)])
 
-    // Restoring does not wait for an animation: the final position goes on time.
-    apps.show("hurried", [CGRect(x: 100, y: 45, width: 660, height: 795)])
-    move("hurried", app: 11, wide, resize: true, wait: true)
-    settle(0.5) { apps.steps("hurried").count == 2 }
-    XCTAssertEqual(apps.steps("hurried"), [.size(wide.size), .position(wide.origin)])
+    // Restoring waits until the last step is sent, however the app takes its size.
+    apps.show("back", [short, short, CGRect(x: 90, y: 40, width: 700, height: 800)])
+    move("back", app: 11, wide, resize: true, wait: true)
+    XCTAssertFalse(writer.isOpen("back"))
+    XCTAssertTrue(writer.isUnfinished("back"))
+    settle { !writer.isUnfinished("back") }
+    XCTAssertEqual(apps.steps("back"), [.size(wide.size), .size(wide.size), .position(wide.origin)])
+    move("back", app: 11, wide, resize: true, wait: true)
+    writer.cancelAll()
+    XCTAssertFalse(writer.isUnfinished("back"))
 
     // Busy is tried again; a refusal and an app that never answers are reported once.
     apps.plan("busy", [.busy(-25204), .busy(-25204), .done])

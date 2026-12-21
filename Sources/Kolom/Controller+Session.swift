@@ -258,7 +258,15 @@ extension KolomController {
                 _ = self.bridge.minimize(target.0, false)
                 self.bridge.setFrame(target.0, target.1, wait: true)
             }
-            DispatchQueue.main.asyncAfter(deadline: .now() + (pass == 0 ? 0.25 : 0.5)) {
+            // Some apps (Safari) animate a resize. Finishing before it ends would restore the
+            // window partway, and the next session would take that for its own size. The
+            // wait is bounded: an app that does not answer must not hold up quitting.
+            let latest = Date().addingTimeInterval(1.5)
+            func check() {
+                if Date() < latest, targets.values.contains(where: { self.bridge.isUnfinished($0.0.id) }) {
+                    DispatchQueue.main.asyncAfter(deadline: .now() + 0.05, execute: check)
+                    return
+                }
                 var failures: [String: (NativeWindow, CGRect, Bool)] = [:]
                 for (id, target) in targets {
                     if self.bridge.isDestroyed(target.0.element)
@@ -301,6 +309,7 @@ extension KolomController {
                 self.layoutChanged?()
                 completion?()
             }
+            DispatchQueue.main.asyncAfter(deadline: .now() + (pass == 0 ? 0.25 : 0.5), execute: check)
         }
         if targets.isEmpty {
             restoring = false
