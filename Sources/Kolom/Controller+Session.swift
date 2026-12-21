@@ -40,6 +40,7 @@ extension KolomController {
         suspended = [:]
         originals = [:]
         geometryFeedback = GeometryFeedback()
+        quietGate = QuietGate()
         workspaces =
             (try? Data(contentsOf: stateURL)).flatMap { try? JSONDecoder().decode([String: Workspace].self, from: $0) }
             ?? [:]
@@ -331,13 +332,22 @@ extension KolomController {
     @discardableResult func saveRecovery() -> Bool {
         do {
             if originals.isEmpty {
+                savedRecovery = nil
                 if FileManager.default.fileExists(atPath: recoveryURL.path) {
                     try FileManager.default.removeItem(at: recoveryURL)
                 }
                 recoveryAvailable = false
             } else {
-                try JSONEncoder().encode(originals).write(to: recoveryURL, options: .atomic)
-                recoveryAvailable = true
+                let encoder = JSONEncoder()
+                encoder.outputFormatting = .sortedKeys
+                let data = try encoder.encode(originals)
+                // Every pass asks; the records seldom change. The file is checked too:
+                // windows are only moved while their records are on disk.
+                if data != savedRecovery || !FileManager.default.fileExists(atPath: recoveryURL.path) {
+                    try data.write(to: recoveryURL, options: .atomic)
+                    savedRecovery = data
+                }
+                if !recoveryAvailable { recoveryAvailable = true }
             }
             return true
         } catch {

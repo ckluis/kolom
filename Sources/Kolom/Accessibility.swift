@@ -318,6 +318,23 @@ final class AccessibilityBridge {
         let rows = (CGWindowListCopyWindowInfo([.optionAll], kCGNullWindowID) as? [[String: Any]]) ?? []
         return Set(rows.compactMap { $0[kCGWindowNumber as String] as? UInt32 })
     }
+    /// What is on screen now, from the WindowServer alone: no app is asked anything.
+    func desktopSignature() -> DesktopSignature {
+        let rows =
+            (CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements], kCGNullWindowID)
+                as? [[String: Any]]) ?? []
+        let own = getpid()
+        return DesktopSignature(
+            windows: rows.compactMap { row in
+                guard (row[kCGWindowLayer as String] as? Int) == 0,
+                    let pid = row[kCGWindowOwnerPID as String] as? Int32, pid != own,
+                    let number = row[kCGWindowNumber as String] as? UInt32,
+                    let bounds = row[kCGWindowBounds as String] as? NSDictionary,
+                    let frame = CGRect(dictionaryRepresentation: bounds)
+                else { return nil }
+                return ShownWindow(number: number, pid: pid, frame: frame)
+            }, frontmost: NSWorkspace.shared.frontmostApplication?.processIdentifier)
+    }
     /// The ordinary window a press at a point (Accessibility coordinates, top-left origin)
     /// lands on, focused or not, with its frame. The WindowServer is asked because an edge
     /// takes presses up to about 4 points outside the frame. Kolom's own panels and other

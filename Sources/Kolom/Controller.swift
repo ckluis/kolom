@@ -75,6 +75,11 @@ final class KolomController: ObservableObject {
     var agentBusy = false
     var lastGeometryObservation: [String: String] = [:]
     var lastApply = Date.distantPast
+    /// The last snapshot written to live-state.json, and when.
+    var liveState: [String: Any] = [:]
+    var liveStateWritten = Date.distantPast
+    /// What restore.json holds, so an unchanged record is not written again.
+    var savedRecovery: Data?
     var tokens: [NSObjectProtocol] = []
     let storage: URL
     var stateURL: URL { storage.appendingPathComponent("layout.json") }
@@ -171,11 +176,26 @@ final class KolomController: ObservableObject {
         CGDisplayRegisterReconfigurationCallback(displayReconfigured, Unmanaged.passUnretained(self).toOpaque())
         timer = Timer.scheduledTimer(withTimeInterval: 1.5, repeats: true) { [weak self] _ in
             guard let self else { return }
-            self.permissionGranted = self.bridge.trusted
-            self.permissionDetails = self.bridge.permissionReport
+            // Assigning a published value redraws every rail, changed or not.
+            let trusted = self.bridge.trusted
+            if self.permissionGranted != trusted { self.permissionGranted = trusted }
+            if self.permissionDetails != self.bridge.permissionReport {
+                self.permissionDetails = self.bridge.permissionReport
+            }
             if self.healSessionIfActive() { return }
-            if self.enabled { self.refresh() } else { self.writeLiveState() }
+            guard self.enabled else {
+                self.writeLiveState()
+                return
+            }
+            if trusted, self.suspension == nil, !self.needsFullPass() {
+                // Mid-scroll the last snapshot no longer holds; leave it to age.
+                if Date() >= self.scrollingUntil { self.touchLiveState() }
+                return
+            }
+            self.refresh()
         }
+        // Lets macOS wake the Mac once for several timers.
+        timer?.tolerance = 0.15
     }
     var permissionPaneName: String {
         ProcessInfo.processInfo.operatingSystemVersion.majorVersion >= 27
@@ -193,6 +213,21 @@ final class KolomController: ObservableObject {
     /// another computer, a lunch break or a night with the screen locked.
     static let departedMemory: TimeInterval = 12 * 60 * 60
     var windowEventsURL: URL { storage.appendingPathComponent("window-events.json") }
+    /// Whether the periodic check must ask every app about its windows, or can stop
+    /// at the WindowServer's list, which is much cheaper to read.
+    var quietGate = QuietGate()
+    /// The last pass left a window's size or place undecided: it was skipped, is
+    /// settling, or is being retried.
+    var geometryUndecided = true
+    func needsFullPass() -> Bool {
+        let now = Date().timeIntervalSinceReferenceDate
+        // Waiting on time alone; nothing on screen need change for these.
+        let pending =
+            geometryUndecided || !bridge.unresponsivePIDs.isEmpty || !bridge.writeFailures.isEmpty
+            || !startupHold.waiting.isEmpty || absence.isCounting(now: now)
+        return quietGate.needsPass(
+            bridge.desktopSignature(), at: now, pending: pending, scrolling: Date() < scrollingUntil)
+    }
     func scheduleRefresh() {
         guard enabled, !applying else { return }
         pendingRefresh?.cancel()
@@ -307,6 +342,8 @@ final class KolomController: ObservableObject {
         // Switch strips before listing windows: a Space notification can arrive after
         // a refresh has already seen the new Space's windows.
         syncSpaces()
+        quietGate.passed(bridge.desktopSignature(), at: Date().timeIntervalSinceReferenceDate)
+        geometryUndecided = true
         // Read before listing windows: busy apps can make that outlast the gesture.
         let gestureWindow = nativeGesture.released(at: Date().timeIntervalSinceReferenceDate)
         var gesturePending = gestureWindow != nil
@@ -401,6 +438,7 @@ final class KolomController: ObservableObject {
             && real.map(\.screen?.frame) == displays.map(\.screen?.frame)
         if !force && Date().timeIntervalSince(lastApply) > 0.4 && Date() > scrollingUntil && displaysSettled {
             gesturePending = false
+            geometryUndecided = nativeGesture.released(at: Date().timeIntervalSinceReferenceDate) != nil
             // Retained windows of busy apps carry stale frames; they are not readings.
             for w in found
             where w.pid != getpid() && !offStrip.contains(w.id) && !bridge.unresponsivePIDs.contains(w.pid)
@@ -414,6 +452,7 @@ final class KolomController: ObservableObject {
                     let decision = geometryFeedback.decision(
                         w.id, actual: w.frame, time: Date().timeIntervalSinceReferenceDate, userGesture: false)
                     recordGeometryObservation(w, requested: previous, decision: decision)
+                    if decision == .settling || decision == .retry { geometryUndecided = true }
                     switch decision {
                     case .retry:
                         expected.removeValue(forKey: w.id)

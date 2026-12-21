@@ -144,9 +144,26 @@ extension KolomController {
             "isolateDisplays": isolateDisplays, "status": status, "parking": "per-display-safe-edge",
             "presentation": "native windows; displays kept apart while managing", "displays": rows,
         ]
-        if let data = try? JSONSerialization.data(withJSONObject: state, options: [.sortedKeys]) {
+        liveState = state
+        storeLiveState()
+    }
+    private func storeLiveState() {
+        liveStateWritten = Date()
+        if let data = try? JSONSerialization.data(withJSONObject: liveState, options: [.sortedKeys]) {
             try? data.write(to: storage.appendingPathComponent("live-state.json"), options: .atomic)
         }
+    }
+    /// Nothing on screen changed, so the last snapshot still holds: say so without
+    /// asking every app again. Agents take one older than 5 s as stale.
+    func touchLiveState() {
+        guard !liveState.isEmpty else {
+            writeLiveState()
+            return
+        }
+        guard Date().timeIntervalSince(liveStateWritten) > 2.5 else { return }
+        liveState["timestamp"] = Date().timeIntervalSince1970
+        liveState["status"] = status
+        storeLiveState()
     }
     func recordGeometryObservation(_ window: NativeWindow, requested: CGRect, decision: GeometryFeedback.Decision) {
         guard decision != .unchanged else { return }
