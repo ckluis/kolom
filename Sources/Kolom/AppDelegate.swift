@@ -84,12 +84,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             default: break
             }
         }
-        stripInput.consume = { [weak self] point, dx, dy, flags in
+        stripInput.consume = { [weak self] point, dx, dy in
             guard let self, self.model.acting, !self.model.interacting, !self.model.agentBusy,
                 let display = self.model.displays.first(where: { $0.frame.contains(point) })
             else { return false }
-            let modifier = flags.contains(.maskAlternate) || flags.contains(.maskShift)
-            guard modifier ? abs(dx) + abs(dy) > 0 : abs(dx) > abs(dy) * 1.15 && abs(dx) > 0.1 else { return false }
             let top = NSScreen.screens.first?.frame.maxY ?? 0
             let cocoa = NSPoint(x: point.x, y: top - point.y)
             if self.palette?.frame.contains(cocoa) == true { return false }

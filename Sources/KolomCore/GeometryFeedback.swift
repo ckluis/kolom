@@ -15,6 +15,11 @@ public struct GeometryFeedback {
         let old = requests[id]
         requests[id] = Request(frame: frame, time: time, attempts: old?.frame == frame ? old!.attempts + 1 : 1)
     }
+    /// The write reached its app, which has only now had it: settling starts here.
+    public mutating func delivered(_ id: String, frame: CGRect, time: Double) {
+        guard requests[id]?.frame == frame else { return }
+        requests[id]?.time = time
+    }
     public func decision(_ id: String, actual: CGRect, time: Double, userGesture: Bool) -> Decision {
         guard let request = requests[id] else { return .unchanged }
         let target = request.frame

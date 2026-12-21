@@ -101,6 +101,15 @@ final class KolomController: ObservableObject {
         permissionDetails = bridge.permissionReport
         initializePausedWorkspace()
         bridge.onChange = { [weak self] in self?.scheduleRefresh() }
+        bridge.onWriteFailed = { [weak self] id, frame in
+            guard let self else { return }
+            // Not where it was sent: the next layout sends it again.
+            if self.expected[id] == frame { self.expected.removeValue(forKey: id) }
+            if self.enabled, self.suspension == nil { self.showWriteErrors() }
+        }
+        bridge.onWriteDelivered = { [weak self] id, frame in
+            self?.geometryFeedback.delivered(id, frame: frame, time: Date().timeIntervalSinceReferenceDate)
+        }
         nativeMouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) {
             [weak self] event in
             guard let self, self.enabled else { return }
@@ -402,7 +411,11 @@ final class KolomController: ObservableObject {
             previous: Set(retained.keys), discovered: discoveredIDs,
             now: Date().timeIntervalSinceReferenceDate,
             isAlive: { id in retained[id].map(isOpen) ?? false },
-            isFullScreen: { [bridge] id in retained[id].map { bridge.isFullScreen($0.element) } ?? false })
+            isFullScreen: { [bridge] id in
+                // A busy app cannot say, and asking would wait for it; its windows are kept anyway.
+                retained[id].map { bridge.unresponsivePIDs.contains($0.pid) || bridge.isFullScreen($0.element) }
+                    ?? false
+            })
         let fresh = reconcileRetainedWindows(
             discovered: uniqueByID(discovered, id: \.id), previous: retained,
             hidden: offStrip.union(away).union(waiting).union(
@@ -445,6 +458,12 @@ final class KolomController: ObservableObject {
                 && !absentWindows.contains(w.id)
             {
                 guard let previous = expected[w.id], let display = displayForWindow(w.id) else { continue }
+                // Its newest frame is still on the way; this reading is from before.
+                if bridge.isMoving(w.id) {
+                    geometryUndecided = true
+                    if gestureWindow == w.id { gesturePending = true }
+                    continue
+                }
                 let resized = abs(w.frame.width - previous.width) > 4 || abs(w.frame.height - previous.height) > 4
                 if gestureWindow != w.id {
                     // AX success does not mean the app has finished adopting its size.
@@ -600,7 +619,8 @@ final class KolomController: ObservableObject {
             space.clampOffset(viewportWidth: viewport(d).width, desktopTail: true)
             workspaces[d.id] = space
         }
-        if newlyRevealed == nil, Date() > displayIntentUntil, let focused = bridge.focusedWindowID(in: windows),
+        if newlyRevealed == nil, !bridge.focusPending, Date() > displayIntentUntil,
+            let focused = bridge.focusedWindowID(in: windows),
             let d = displayForWindow(focused)
         {
             if Date() > scrollingUntil && workspaces[d.id]?.focus != focused {
@@ -693,13 +713,15 @@ final class KolomController: ObservableObject {
                     // sent says where the window is now.
                     var current = w
                     if let last = expected[id] { current.frame = last }
-                    if bridge.setFrame(current, physical, resize: resize) {
-                        expected[id] = physical
-                        geometryFeedback.recordWrite(id, frame: physical, time: Date().timeIntervalSinceReferenceDate)
-                    }
+                    bridge.setFrame(current, physical, resize: resize)
+                    expected[id] = physical
+                    geometryFeedback.recordWrite(id, frame: physical, time: Date().timeIntervalSinceReferenceDate)
                 }
             }
         }
+        showWriteErrors()
+    }
+    func showWriteErrors() {
         if let error = bridge.lastError, !bridge.writeFailures.isEmpty {
             status = error
             showingWriteError = true

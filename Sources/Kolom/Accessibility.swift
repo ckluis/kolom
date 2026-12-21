@@ -26,7 +26,39 @@ final class AccessibilityBridge {
     var onChange: (() -> Void)?
     var writeFailures: Set<String> = []
     var lastError: String?
-    private var frameGenerations: [String: UUID] = [:]
+    /// A move or resize was refused, or its app never answered; the frame it was for.
+    var onWriteFailed: ((String, CGRect) -> Void)?
+    /// A window has been sent its newest frame.
+    var onWriteDelivered: ((String, CGRect) -> Void)?
+    private var appNames: [String: String] = [:]
+    private lazy var writer = WindowWriter<AXUIElement>(
+        send: { element, step in
+            let status: AXError
+            switch step {
+            case .position(var point):
+                guard let value = AXValueCreate(.cgPoint, &point) else { return .refused(AXError.failure.rawValue) }
+                status = AXUIElementSetAttributeValue(element, kAXPositionAttribute as CFString, value)
+            case .size(var size):
+                guard let value = AXValueCreate(.cgSize, &size) else { return .refused(AXError.failure.rawValue) }
+                status = AXUIElementSetAttributeValue(element, kAXSizeAttribute as CFString, value)
+            }
+            switch status {
+            case .success: return .done
+            case .cannotComplete: return .busy(status.rawValue)
+            default: return .refused(status.rawValue)
+            }
+        },
+        report: { [weak self] id, frame, failure in
+            DispatchQueue.main.async { self?.noteWrite(id, frame, failure) }
+        })
+    /// Apps that stopped answering, asked again away from the main thread until they do.
+    private var silentPIDs: Set<pid_t> = []
+    private var probing: Set<pid_t> = []
+    /// Only the newest focus request may bring its app forward.
+    private let focusLock = NSLock()
+    private var focusRequest = 0
+    /// A window was asked to take focus and its app has not answered yet.
+    private(set) var focusPending = false
     private var probeDate = Date.distantPast
     private var probeAllowed = false
     private(set) var permissionReport = "Window access has not been checked."
@@ -116,11 +148,24 @@ final class AccessibilityBridge {
         for app in NSWorkspace.shared.runningApplications
         where app.activationPolicy == .regular && app.processIdentifier != getpid() {
             let pid = app.processIdentifier
+            // Waiting for a hung app on every pass would stall scrolling each time.
+            if !includeMinimized && silentPIDs.contains(pid) {
+                unresponsive.insert(pid)
+                probe(pid)
+                continue
+            }
             let ax = AXUIElementCreateApplication(pid)
             AXUIElementSetMessagingTimeout(ax, 0.15)
-            observe(pid, element: ax)
             var raw: CFTypeRef?
             let status = AXUIElementCopyAttributeValue(ax, kAXWindowsAttribute as CFString, &raw)
+            if status == .cannotComplete {
+                silentPIDs.insert(pid)
+                probe(pid)
+            } else {
+                silentPIDs.remove(pid)
+                // Not before it answers: a registration that times out is never repeated.
+                observe(pid, element: ax)
+            }
             guard status == .success, let windows = raw as? [AXUIElement] else {
                 if status != .noValue && status != .attributeUnsupported { unresponsive.insert(pid) }
                 continue
@@ -181,7 +226,25 @@ final class AccessibilityBridge {
         }
         let pids = Set(NSWorkspace.shared.runningApplications.map(\.processIdentifier))
         for pid in Array(observers.keys) where !pids.contains(pid) { removeObserver(pid) }
+        silentPIDs.formIntersection(pids)
+        writer.retain(apps: pids)
         return result
+    }
+    /// Asks a silent app for its windows on another thread; one question at a time.
+    private func probe(_ pid: pid_t) {
+        guard probing.insert(pid).inserted else { return }
+        DispatchQueue.global(qos: .utility).async { [weak self] in
+            let ax = AXUIElementCreateApplication(pid)
+            AXUIElementSetMessagingTimeout(ax, 1)
+            var raw: CFTypeRef?
+            let status = AXUIElementCopyAttributeValue(ax, kAXWindowsAttribute as CFString, &raw)
+            DispatchQueue.main.async {
+                guard let self else { return }
+                self.probing.remove(pid)
+                guard status != .cannotComplete, self.silentPIDs.remove(pid) != nil else { return }
+                self.onChange?()
+            }
+        }
     }
     func observe(_ pid: pid_t, element: AXUIElement) {
         guard observers[pid] == nil else { return }
@@ -209,103 +272,35 @@ final class AccessibilityBridge {
         }
     }
     func stopObserving() {
-        frameGenerations.removeAll()
+        writer.cancelAll()
         Array(observers.keys).forEach(removeObserver)
     }
-    @discardableResult func setFrame(_ window: NativeWindow, _ frame: CGRect, resize: Bool = true, retries: Int = 2)
-        -> Bool
-    {
-        let generation = UUID()
-        frameGenerations[window.id] = generation
-        if !resize {
-            var point = frame.origin
-            guard let position = AXValueCreate(.cgPoint, &point) else { return false }
-            let status = AXUIElementSetAttributeValue(window.element, kAXPositionAttribute as CFString, position)
-            if status == .success {
-                writeFailures.remove(window.id)
-                return true
-            }
-            if status == .cannotComplete, retries > 0 {
-                DispatchQueue.main.asyncAfter(deadline: .now() + (retries == 2 ? 0.25 : 0.75)) { [weak self] in
-                    guard let self, self.frameGenerations[window.id] == generation else { return }
-                    self.setFrame(window, frame, resize: false, retries: retries - 1)
-                }
-                return true
-            }
-            writeFailures.insert(window.id)
-            lastError = "\(window.appName) declined a window move (\(status.rawValue))."
-            return false
-        }
-        var point = frame.origin
-        var size = frame.size
-        guard let position = AXValueCreate(.cgPoint, &point), let dimensions = AXValueCreate(.cgSize, &size) else {
-            return false
-        }
-        // A growing window must have room at its current origin. Otherwise
-        // AppKit may constrain the resize before the final position is applied.
+    /// Sends a window its frame without waiting for the app; `onWriteFailed` says if it
+    /// was refused. `wait` is for restoring windows, where the order of steps matters.
+    func setFrame(_ window: NativeWindow, _ frame: CGRect, resize: Bool = true, wait: Bool = false) {
         let top = Double(NSScreen.screens.first?.frame.maxY ?? 0)
-        let screens = NSScreen.screens.map { accessibilityRect($0.frame, primaryTop: top) }
-        if resizeNeedsStaging(from: window.frame, to: frame, screens: screens) {
-            let moved = AXUIElementSetAttributeValue(window.element, kAXPositionAttribute as CFString, position)
-            guard moved == .success else {
-                writeFailures.insert(window.id)
-                lastError = "\(window.appName) declined its resize staging move (\(moved.rawValue))."
-                return false
-            }
-            // AX position acceptance does not mean the app has processed the move.
-            // Resizing in the same turn can still use the previous grid row's
-            // remaining screen height. Defer sizing; newer requests cancel it.
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.06) { [weak self] in
-                guard let self, self.frameGenerations[window.id] == generation else { return }
-                let resized = AXUIElementSetAttributeValue(window.element, kAXSizeAttribute as CFString, dimensions)
-                if resized != .success {
-                    self.writeFailures.insert(window.id)
-                    self.lastError = "\(window.appName) declined its staged resize (\(resized.rawValue))."
-                    return
-                }
-                self.writeFailures.remove(window.id)
-                DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
-                    guard let self, self.frameGenerations[window.id] == generation else { return }
-                    let corrected = AXUIElementSetAttributeValue(
-                        window.element, kAXPositionAttribute as CFString, position)
-                    if corrected != .success {
-                        self.writeFailures.insert(window.id)
-                        self.lastError = "\(window.appName) declined its final staged position (\(corrected.rawValue))."
-                    }
-                }
-            }
-            return true
+        appNames[window.id] = window.appName
+        writer.move(
+            window.id, app: window.pid, target: window.element, from: window.frame, to: frame, resize: resize,
+            screens: NSScreen.screens.map { accessibilityRect($0.frame, primaryTop: top) }, wait: wait)
+    }
+    /// The window's newest frame has not reached it: what it reports now is older.
+    func isMoving(_ id: String) -> Bool { writer.isOpen(id) }
+    private func noteWrite(_ id: String, _ frame: CGRect, _ failure: WindowWriter<AXUIElement>.Failure?) {
+        guard let failure else {
+            writeFailures.remove(id)
+            onWriteDelivered?(id, frame)
+            return
         }
-        let s = AXUIElementSetAttributeValue(window.element, kAXSizeAttribute as CFString, dimensions)
-        // "Cannot complete" means the app was busy (a page loading, a modal opening).
-        // Try again shortly instead of reporting a refusal that is about to resolve.
-        if s == .cannotComplete, retries > 0 {
-            DispatchQueue.main.asyncAfter(deadline: .now() + (retries == 2 ? 0.25 : 0.75)) { [weak self] in
-                guard let self, self.frameGenerations[window.id] == generation else { return }
-                self.setFrame(window, frame, resize: true, retries: retries - 1)
-            }
-            return true
+        let name = appNames[id] ?? "An app"
+        writeFailures.insert(id)
+        switch failure {
+        case .move(let code): lastError = "\(name) declined a window move (\(code))."
+        case .stagingMove(let code): lastError = "\(name) declined its resize staging move (\(code))."
+        case .resize(let code): lastError = "\(name) declined a window resize (\(code))."
+        case .finalPosition(let code): lastError = "\(name) declined its final window position (\(code))."
         }
-        // Let the app finish its native resize before correcting its origin.
-        // A newer animation, resize or restoration request cancels this correction.
-        if s == .success {
-            DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { [weak self] in
-                guard let self, self.frameGenerations[window.id] == generation else { return }
-                let status = AXUIElementSetAttributeValue(window.element, kAXPositionAttribute as CFString, position)
-                if status != .success {
-                    self.writeFailures.insert(window.id)
-                    self.lastError = "\(window.appName) declined its final window position (\(status.rawValue))."
-                }
-            }
-        }
-        let ok = s == .success
-        if !ok {
-            writeFailures.insert(window.id)
-            lastError = "\(window.appName) declined a window resize (\(s.rawValue))."
-        } else {
-            writeFailures.remove(window.id)
-        }
-        return ok
+        onWriteFailed?(id, frame)
     }
     @discardableResult func minimize(_ w: NativeWindow, _ minimized: Bool) -> Bool {
         AXUIElementSetAttributeValue(
@@ -356,16 +351,39 @@ final class AccessibilityBridge {
         var value: CFTypeRef?
         return AXUIElementCopyAttributeValue(element, kAXRoleAttribute as CFString, &value) == .invalidUIElement
     }
+    /// Behind any moves on their way to the app, so a hung one delays only itself.
     func focus(_ w: NativeWindow) {
-        _ = minimize(w, false)
-        NSRunningApplication(processIdentifier: w.pid)?.activate(options: [.activateIgnoringOtherApps])
-        AXUIElementPerformAction(w.element, kAXRaiseAction as CFString)
-        AXUIElementSetAttributeValue(
-            AXUIElementCreateApplication(w.pid), kAXFocusedWindowAttribute as CFString, w.element)
+        focusLock.lock()
+        focusRequest += 1
+        let request = focusRequest
+        focusLock.unlock()
+        focusPending = true
+        writer.perform(app: w.pid) { [weak self] in
+            guard let self else { return }
+            // A slow app must not come forward after another window was chosen.
+            func isNewest() -> Bool {
+                self.focusLock.lock()
+                defer { self.focusLock.unlock() }
+                return self.focusRequest == request
+            }
+            if isNewest() {
+                self.minimize(w, false)
+                if isNewest() {
+                    NSRunningApplication(processIdentifier: w.pid)?.activate(options: [.activateIgnoringOtherApps])
+                    AXUIElementPerformAction(w.element, kAXRaiseAction as CFString)
+                    AXUIElementSetAttributeValue(
+                        AXUIElementCreateApplication(w.pid), kAXFocusedWindowAttribute as CFString, w.element)
+                }
+            }
+            DispatchQueue.main.async { if isNewest() { self.focusPending = false } }
+        }
     }
     func focusedWindowID(in windows: [String: NativeWindow]) -> String? {
-        guard let app = NSWorkspace.shared.frontmostApplication else { return nil }
+        guard let app = NSWorkspace.shared.frontmostApplication, !silentPIDs.contains(app.processIdentifier) else {
+            return nil
+        }
         let ax = AXUIElementCreateApplication(app.processIdentifier)
+        AXUIElementSetMessagingTimeout(ax, 0.15)
         guard let focused = value(ax, kAXFocusedWindowAttribute), CFGetTypeID(focused) == AXUIElementGetTypeID() else {
             return nil
         }

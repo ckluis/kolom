@@ -3,53 +3,118 @@ import CoreGraphics
 
 /// Observe only horizontal/modified scrolling; ordinary vertical scrolling stays
 /// with the application. No keystrokes or text are captured or stored.
+/// The tap runs on a thread of its own: macOS holds every scroll on the Mac until it
+/// answers, so a busy main thread must not be what it waits for.
 final class StripInput {
-    var tap: CFMachPort?
-    var source: CFRunLoopSource?
-    var consume: ((CGPoint, Double, Double, CGEventFlags) -> Bool)?
+    private let lock = NSLock()
+    private var tap: CFMachPort?
+    private var loop: CFRunLoop?
+    /// Asked on the main thread, only for scrolling that could be the strip's.
+    var consume: ((CGPoint, Double, Double) -> Bool)?
     var onUnavailable: (() -> Void)?
+    /// The last answer, for the rest of a gesture the main thread is late for. Tap thread only.
+    private var lastAnswer = (consumed: false, time: Date.distantPast)
+    private static let patience = 0.05
     func start() {
+        lock.lock()
+        defer { lock.unlock() }
         guard tap == nil else { return }
         let mask = CGEventMask(1 << CGEventType.scrollWheel.rawValue)
-        tap = CGEvent.tapCreate(
+        let created = CGEvent.tapCreate(
             tap: .cgSessionEventTap, place: .headInsertEventTap, options: .defaultTap, eventsOfInterest: mask,
             callback: { _, type, event, ref in
                 guard let ref else { return Unmanaged.passUnretained(event) }
                 let input = Unmanaged<StripInput>.fromOpaque(ref).takeUnretainedValue()
                 if type == .tapDisabledByTimeout || type == .tapDisabledByUserInput {
+                    input.lock.lock()
                     if let tap = input.tap { CGEvent.tapEnable(tap: tap, enable: true) }
+                    input.lock.unlock()
                     return Unmanaged.passUnretained(event)
                 }
-                let continuous = event.getIntegerValueField(.scrollWheelEventIsContinuous) != 0
-                let dx =
-                    event.getDoubleValueField(
-                        continuous ? .scrollWheelEventPointDeltaAxis2 : .scrollWheelEventDeltaAxis2)
-                    * (continuous ? 1 : 20)
-                let dy =
-                    event.getDoubleValueField(
-                        continuous ? .scrollWheelEventPointDeltaAxis1 : .scrollWheelEventDeltaAxis1)
-                    * (continuous ? 1 : 20)
-                if input.consume?(event.location, dx, dy, event.flags) == true { return nil }
-                return Unmanaged.passUnretained(event)
+                return input.takes(event) ? nil : Unmanaged.passUnretained(event)
             }, userInfo: Unmanaged.passUnretained(self).toOpaque())
-        guard let tap else {
+        guard let created, let source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, created, 0) else {
             onUnavailable?()
             return
         }
-        source = CFMachPortCreateRunLoopSource(kCFAllocatorDefault, tap, 0)
-        if let source { CFRunLoopAddSource(CFRunLoopGetMain(), source, .commonModes) }
-        CGEvent.tapEnable(tap: tap, enable: true)
+        tap = created
+        let ready = DispatchSemaphore(value: 0)
+        let thread = Thread { [weak self] in
+            self?.loop = CFRunLoopGetCurrent()
+            CFRunLoopAddSource(CFRunLoopGetCurrent(), source, .commonModes)
+            CGEvent.tapEnable(tap: created, enable: true)
+            ready.signal()
+            CFRunLoopRun()
+        }
+        thread.name = "Kolom scroll tap"
+        thread.qualityOfService = .userInteractive
+        thread.start()
+        ready.wait()
+    }
+    private func takes(_ event: CGEvent) -> Bool {
+        let continuous = event.getIntegerValueField(.scrollWheelEventIsContinuous) != 0
+        let scale: Double = continuous ? 1 : 20
+        let dx =
+            event.getDoubleValueField(continuous ? .scrollWheelEventPointDeltaAxis2 : .scrollWheelEventDeltaAxis2)
+            * scale
+        let dy =
+            event.getDoubleValueField(continuous ? .scrollWheelEventPointDeltaAxis1 : .scrollWheelEventDeltaAxis1)
+            * scale
+        let modifier = event.flags.contains(.maskAlternate) || event.flags.contains(.maskShift)
+        guard modifier ? abs(dx) + abs(dy) > 0 : abs(dx) > abs(dy) * 1.15 && abs(dx) > 0.1 else { return false }
+        let point = event.location
+        let question = ScrollQuestion()
+        DispatchQueue.main.async { [weak self] in
+            question.answer { self?.consume?(point, dx, dy) == true }
+        }
+        let now = Date()
+        // Late: carry on as the gesture began, and leave the main thread nothing to act on
+        // unless the app is not getting the event either.
+        let consumed = question.wait(
+            Self.patience, otherwise: now.timeIntervalSince(lastAnswer.time) < 0.3 && lastAnswer.consumed)
+        lastAnswer = (consumed, Date())
+        return consumed
     }
     func stop() {
+        lock.lock()
+        defer { lock.unlock() }
         if let tap {
             CGEvent.tapEnable(tap: tap, enable: false)
             CFMachPortInvalidate(tap)
         }
-        if let source { CFRunLoopRemoveSource(CFRunLoopGetMain(), source, .commonModes) }
+        if let loop { CFRunLoopStop(loop) }
         tap = nil
-        source = nil
+        loop = nil
     }
     deinit { stop() }
+}
+
+/// One scroll event the main thread is asked about, by a tap thread that waits only briefly.
+private final class ScrollQuestion {
+    private let lock = NSLock()
+    private let answered = DispatchSemaphore(value: 0)
+    private var consumed: Bool?
+    /// The tap gave up waiting and let the app have the event.
+    private var passedOn = false
+    func answer(_ ask: () -> Bool) {
+        lock.lock()
+        let skip = passedOn
+        lock.unlock()
+        guard !skip else { return }
+        let result = ask()
+        lock.lock()
+        consumed = result
+        lock.unlock()
+        answered.signal()
+    }
+    func wait(_ seconds: Double, otherwise: Bool) -> Bool {
+        if answered.wait(timeout: .now() + seconds) == .success { return consumed ?? false }
+        lock.lock()
+        defer { lock.unlock() }
+        if let consumed { return consumed }
+        passedOn = !otherwise
+        return otherwise
+    }
 }
 
 final class ResizeHandle: NSView {

@@ -1,3 +1,11 @@
+## 0.2.25 — 2026-12-21
+
+- **A busy app no longer holds up scrolling and dragging.** Kolom sent each window its new frame from its main thread and waited for the app to answer, up to half a second per window. Each app now has a queue of its own, so a slow one delays only its own windows. When frames come faster than an app can take them, it gets the newest and skips the ones between.
+- An app that has stopped answering is asked again in the background instead of on every check, which cost 0.15 seconds each time. Its windows keep their places, as before.
+- Kolom sees every scroll on the Mac before the app under the pointer does. It now decides on a thread of its own, and ordinary vertical scrolling never waits for Kolom's main thread.
+- Bringing a window of a slow app forward does not block Kolom, and a slow app does not come forward after another window was chosen.
+- A move that overtakes a resize still sends the new size. Scrolling just after a resize could drop it until the next check.
+
 ## 0.2.24 — 2026-12-21
 
 - **Kolom does much less while nothing changes.** Every 1.5 seconds it asked every app about its windows, which held its main thread for about 30 ms. It now first reads the WindowServer's list of what is on screen, and asks the apps only when that differs, for 5 seconds after a change, while something is unsettled (a window missing, an app not answering, a size being retried), and at least every 15 seconds. Windows that open, close, move or take focus are noticed as before.
