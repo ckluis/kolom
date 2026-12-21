@@ -1,3 +1,7 @@
+## 0.2.30 — 2026-12-21
+
+- **Pause and quit put Safari back at its full size.** Safari animates resizes, and Kolom stopped waiting before the animation ended, so a window came back a little short (1760 × 971 instead of 1785 × 964) and the next session took that for its own size. Kolom now waits until each window has had its last step, for at most 1.5 seconds per attempt.
+
 ## 0.2.29 — 2026-12-21
 
 - Safari could still end up to a few points off its size: 0.2.28 asked for the size again and then moved the window at once, which stopped the second animation as well. The move now waits for it.

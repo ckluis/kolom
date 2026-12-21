@@ -287,6 +287,8 @@ final class AccessibilityBridge {
     }
     /// The window's newest frame has not reached it: what it reports now is older.
     func isMoving(_ id: String) -> Bool { writer.isOpen(id) }
+    /// The window has not been given its last step yet.
+    func isUnfinished(_ id: String) -> Bool { writer.isUnfinished(id) }
     private func noteWrite(_ id: String, _ frame: CGRect, _ failure: WindowWriter<AXUIElement>.Failure?) {
         guard let failure else {
             writeFailures.remove(id)
