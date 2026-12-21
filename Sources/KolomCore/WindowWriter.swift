@@ -200,20 +200,19 @@ public final class WindowWriter<Target> {
         case .refused(let code): finish(id, request, .stagingMove(code))
         }
     }
-    /// Puts the window where the resize was to leave it. Some apps (Safari) animate a
-    /// resize, and a move in the middle stops it there, so one still at another size
-    /// gets longer, and is asked for the size once more if it stays there.
-    private func correct(_ id: String, _ request: Request, patient: Bool) {
+    /// Puts the window where the resize was to leave it. Some apps (Safari) animate both
+    /// moves and resizes, and each stops the other where it is. So a window still at
+    /// another size gets longer, then is asked for the size once more, and is moved only
+    /// after it has had time for that too.
+    private func correct(_ id: String, _ request: Request, round: Int) {
         let target = request.frame
         if !request.hurried, let now = read(request.target) {
             let sized = abs(now.width - target.width) <= 1 && abs(now.height - target.height) <= 1
             if sized, abs(now.minX - target.minX) <= 1, abs(now.minY - target.minY) <= 1 { return }
-            if !sized {
-                if patient {
-                    later(id, request, after: delays.animation) { self.correct(id, request, patient: false) }
-                    return
-                }
-                _ = send(request.target, .size(target.size))
+            if !sized, round < 2 {
+                if round == 1 { _ = send(request.target, .size(target.size)) }
+                later(id, request, after: delays.animation) { self.correct(id, request, round: round + 1) }
+                return
             }
         }
         guard isCurrent(id, request) else { return }
@@ -227,7 +226,7 @@ public final class WindowWriter<Target> {
         case .done:
             sizeSent(id, request)
             // Let the app finish its native resize before correcting its origin.
-            later(id, request, after: delays.correction) { self.correct(id, request, patient: true) }
+            later(id, request, after: delays.correction) { self.correct(id, request, round: 0) }
             finish(id, request, nil)
         case .busy(let code): if !retry(id, request) { finish(id, request, .resize(code)) }
         case .refused(let code): finish(id, request, .resize(code))

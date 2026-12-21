@@ -109,6 +109,13 @@ func windowWriterChecks() throws {
     settle { apps.steps("halfway").count == 3 }
     XCTAssertEqual(apps.steps("halfway"), [.size(wide.size), .size(wide.size), .position(wide.origin)])
 
+    // The size asked for again is animated too: nothing may be sent while it is.
+    let short = CGRect(x: 100, y: 45, width: 660, height: 795)
+    apps.show("resumed", [short, short, wide])
+    move("resumed", app: 12, wide, resize: true)
+    Thread.sleep(forTimeInterval: 0.4)
+    XCTAssertEqual(apps.steps("resumed"), [.size(wide.size), .size(wide.size)])
+
     // Restoring does not wait for an animation: the final position goes on time.
     apps.show("hurried", [CGRect(x: 100, y: 45, width: 660, height: 795)])
     move("hurried", app: 11, wide, resize: true, wait: true)
