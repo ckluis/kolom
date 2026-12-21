@@ -1,3 +1,7 @@
+## 0.2.27 — 2026-12-21
+
+- The website has a section on responsiveness: a queue per app, dragging an edge to resize, and quiet checks. The app itself is unchanged.
+
 ## 0.2.26 — 2026-12-21
 
 - **Less work per frame while the strip moves.** Each frame of a scroll, a strip animation or a handle drag redrew the rails on every display, raised every panel, rebuilt every handle and checked the wallpaper. A frame now moves the handles and nothing else; the rest runs when something it shows has changed.
