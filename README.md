@@ -132,7 +132,7 @@ There's no network listener and no shell execution. See [docs/AGENT-INTERFACE.md
 - **Accessibility** moves and resizes windows. **Automation** is asked for only when you create a Terminal grid.
 - No screen capture, no telemetry. Ask Kolom runs on your Mac.
 - One network request: a daily check of Kolom's latest GitHub release (an HTTPS GET with a `Kolom/<version>` user agent and no cookies). Nothing about your Mac or its windows is sent. Turn it off with **Check for updates automatically** in the menu bar menu.
-- Public macOS APIs only: no SIP changes, no code injection, no private WindowServer APIs.
+- Windows are moved only through the public Accessibility API: no SIP changes, no code injection. The one private macOS call reads which Space each display shows; Kolom works without it.
 - Pause, quit, crash or lost permission: your windows stay reachable and go back where they were.
 
 See [SECURITY.md](SECURITY.md) to report a vulnerability.

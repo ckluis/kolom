@@ -1,4 +1,4 @@
-/* Kolom site — hero strip, copy buttons, demo deep links, reveal on scroll. */
+/* Kolom site: the hero strip, copy buttons, links into the demo. */
 (function () {
   'use strict';
   const A = window.KolomApps;
@@ -70,8 +70,6 @@
       };
       raf = requestAnimationFrame(step);
     };
-    const keys = $$('.hv-caption .kc', hv);
-    const capT = $('.hv-cap-t', hv);
     const setFocus = (ci) => {
       focus = ci;
       $$('i', rail).forEach((i) => i.classList.toggle('on', +i.dataset.col === ci));
@@ -79,22 +77,26 @@
       let seen = false;
       $$('.win', inner).forEach((w) => { const k = +w.dataset.col === ci && !seen; if (k) seen = true; w.classList.toggle('is-key', k); });
     };
-    let visible = true;
-    new IntersectionObserver((es) => { visible = es[0].isIntersecting; }).observe(hv);
+    const go = (ci) => {
+      setFocus(ci);
+      const to = offsetFor(ci);
+      if (RM.matches) { offset = to; inner.style.transform = `translate3d(${-to}px,0,0)`; } else glide(to);
+    };
+
+    // It moves by itself for one trip along the strip, or until someone takes over.
+    let visible = true, timer = 0;
+    const stop = () => clearInterval(timer);
+    new IntersectionObserver((es) => { visible = es[es.length - 1].isIntersecting; }).observe(hv);
+    const buttons = $$('[data-step]');
+    buttons.forEach((b) => b.addEventListener('click', () => { stop(); go((focus + +b.dataset.step + cols.length) % cols.length); }));
+    rail.addEventListener('click', (e) => { const i = e.target.closest('i'); if (i) { stop(); go(+i.dataset.col); } });
     if (!RM.matches) {
-      setInterval(() => {
+      timer = setInterval(() => {
         if (!visible || document.hidden) return;
-        const next = focus + 1 >= cols.length ? 0 : focus + 1;
-        if (next === 0) {
-          keys[1].textContent = '1';
-          if (capT) capT.textContent = 'Jump anywhere with ⌥1–9. Focus follows.';
-        } else {
-          keys[1].textContent = '→';
-          if (capT) capT.textContent = 'The strip keeps going past the edge of your screen.';
-        }
-        keys.forEach((k) => { k.classList.remove('hit'); void k.offsetWidth; k.classList.add('hit'); });
-        setFocus(next);
-        glide(next === 0 ? 0 : offsetFor(next));
+        if (focus + 1 >= cols.length) { stop(); go(0); return; }
+        const b = buttons[1];
+        if (b) { b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 260); }
+        go(focus + 1);
       }, 2600);
     }
   }
@@ -102,7 +104,7 @@
   /* ---------- copy buttons ---------- */
   $$('[data-copy]').forEach((b) => {
     b.addEventListener('click', async () => {
-      const text = document.getElementById(b.dataset.copy).textContent.replace(/^\$\s*/, '').trim();
+      const text = document.getElementById(b.dataset.copy).textContent.trim();
       let ok = false;
       try { await navigator.clipboard.writeText(text); ok = true; } catch (e) {
         const t = document.createElement('textarea'); t.value = text; document.body.appendChild(t); t.select();
@@ -124,14 +126,4 @@
       if (window.KolomDemo) window.KolomDemo.play(+b.dataset.chapter);
     });
   });
-
-  /* ---------- reveal on scroll ---------- */
-  if (!RM.matches && 'IntersectionObserver' in window) {
-    const targets = $$('.sec-head, .multi-in > *, .ag-in > *, .safe-row > div, .credit-list, .install .copy-card, .honest');
-    targets.forEach((t) => t.classList.add('rv'));
-    const io = new IntersectionObserver((es) => {
-      es.forEach((e) => { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
-    }, { threshold: 0.12, rootMargin: '0px 0px -40px 0px' });
-    targets.forEach((t) => io.observe(t));
-  }
 })();

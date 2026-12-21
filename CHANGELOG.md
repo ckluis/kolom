@@ -1,3 +1,8 @@
+## 0.2.31 — 2026-12-21
+
+- **The website's front page is rebuilt.** A strip you can move yourself at the top, a larger demo with its instructions above the screen, the shortcuts, pictures for displays, Ask Kolom, the Disk Map and the app queues, and answers to the usual questions before installing. The app itself is unchanged.
+- The README and the guide no longer say that no private API is used: Kolom reads which Space each display shows through one.
+
 ## 0.2.29 — 2026-12-21
 
 - Safari could still end up to a few points off its size: 0.2.28 asked for the size again and then moved the window at once, which stopped the second animation as well. The move now waits for it.

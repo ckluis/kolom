@@ -95,7 +95,7 @@ Global shortcuts are registered only while management is enabled. Registration c
 
 This is the first native implementation, not a production-tested replacement desktop.
 
-- macOS's public window API cannot clip other applications to a private scrolling viewport. Completely off-strip windows are moved to a small sliver at an outer desktop edge rather than minimized, avoiding hidden window bodies covering adjacent monitors. Partly visible windows keep native window boundaries; adjacent displays may expose overflow. No screenshot overlay or private WindowServer APIs are used.
+- macOS's public window API cannot clip other applications to a private scrolling viewport. Completely off-strip windows are moved to a small sliver at an outer desktop edge rather than minimized, avoiding hidden window bodies covering adjacent monitors. Partly visible windows keep native window boundaries; adjacent displays may expose overflow. No screenshot overlay is used, and no private API moves a window (the list of Spaces is read through one).
 - App-imposed minimum sizes can constrain stacking. Some applications decline AX moves / resizes; Kolom surfaces the failure rather than claiming it succeeded.
 - The native window title bars and traffic-light controls remain. Kolom cannot remove another application's chrome through the public Accessibility API.
 - A Space switch suspends management (0.2.14): the layout stays as it is, the rails hide, nothing moves, and Kolom resumes when you return. Without the WindowServer's Space list (see Spaces below) it pauses and restores, as before. Monitor disconnects move surviving columns to the primary display and reconnects return remembered windows. Full-screen windows, dialogs, nonresizable windows and hidden apps are excluded.
