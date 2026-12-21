@@ -16,9 +16,15 @@ public enum SuspensionReason: String, Codable {
 /// Closed windows are never kept, so they cannot come back.
 public struct AbsenceTracker {
     public private(set) var missingSince: [String: Double] = [:]
+    public static let grace: Double = 10
     public init() {}
+    /// A missing window's grace is still running, or ended too recently for a pass to
+    /// have acted on it.
+    public func isCounting(now: Double) -> Bool {
+        missingSince.values.contains { now - $0 < Self.grace + 3 }
+    }
     public mutating func retained(
-        previous: Set<String>, discovered: Set<String>, now: Double, grace: Double = 10,
+        previous: Set<String>, discovered: Set<String>, now: Double, grace: Double = AbsenceTracker.grace,
         isAlive: (String) -> Bool, isFullScreen: (String) -> Bool
     ) -> Set<String> {
         var kept = Set<String>()

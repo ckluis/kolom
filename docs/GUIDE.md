@@ -73,7 +73,7 @@ Kolom checks the system trust result and, when necessary, performs a read-only c
 - Move windows between displays using the context menu or placement palette.
 - Optional Kolom command sidebar. It contains Kolom's commands; original app menus stay native.
 - Searchable placement palette with before / after / above / below destinations and keyboard selection.
-- Native AX notifications plus periodic reconciliation for new, closed, focused and resized windows.
+- Native AX notifications plus periodic reconciliation for new, closed, focused and resized windows. Every 1.5 seconds Kolom compares the WindowServer's list of on-screen windows with the last one, and asks the apps themselves only when it differs, something is unsettled, or 15 seconds have passed (0.2.24).
 - App exclusions, pause / restore, and on-disk interrupted-session recovery.
 
 ## Shortcuts

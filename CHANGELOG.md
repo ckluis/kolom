@@ -1,3 +1,9 @@
+## 0.2.24 — 2026-12-21
+
+- **Kolom does much less while nothing changes.** Every 1.5 seconds it asked every app about its windows, which held its main thread for about 30 ms. It now first reads the WindowServer's list of what is on screen, and asks the apps only when that differs, for 5 seconds after a change, while something is unsettled (a window missing, an app not answering, a size being retried), and at least every 15 seconds. Windows that open, close, move or take focus are noticed as before.
+- The periodic check no longer lands in the middle of a scroll or strip animation, where it could drop frames.
+- `restore.json` is written only when a record changes, not on every check.
+
 ## 0.2.23 — 2026-12-21
 
 - **Dragging to resize works from the whole handle.** Column and stack handles are 10 points wide, but macOS gives a clear panel clicks only where it has drawn, so only the 2 × 48 point grip took them and the rest fell through to the window. The whole handle now takes the drag, and its grip lights up under the pointer.
