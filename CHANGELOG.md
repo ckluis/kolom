@@ -1,3 +1,7 @@
+## 0.2.28 — 2026-12-21
+
+- **Safari ends a resize at the size it was given.** Safari animates resizes, and Kolom's follow-up move 0.2 seconds later stopped the animation where it was: seen at 1535 points wide instead of 1527 after an update. Kolom now waits for the animation, moves the window only if it is out of place, and asks for the size once more if it stopped short.
+- A click on a window that is still taking its new size no longer sets the column to the size it was passing through.
 ## 0.2.27 — 2026-12-21
 
 - The website has a section on responsiveness: a queue per app, dragging an edge to resize, and quiet checks. The app itself is unchanged.

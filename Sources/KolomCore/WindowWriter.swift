@@ -16,11 +16,14 @@ public final class WindowWriter<Target> {
     public enum Failure: Equatable { case move(Int32), stagingMove(Int32), resize(Int32), finalPosition(Int32) }
     /// How long the app gets after a staging move, after a resize, and before each retry.
     public struct Delays {
-        public var staging, correction, firstRetry, secondRetry: Double
-        public init(staging: Double = 0.06, correction: Double = 0.2, firstRetry: Double = 0.25, secondRetry: Double = 0.75)
-        {
+        public var staging, correction, animation, firstRetry, secondRetry: Double
+        public init(
+            staging: Double = 0.06, correction: Double = 0.2, animation: Double = 0.3, firstRetry: Double = 0.25,
+            secondRetry: Double = 0.75
+        ) {
             self.staging = staging
             self.correction = correction
+            self.animation = animation
             self.firstRetry = firstRetry
             self.secondRetry = secondRetry
         }
@@ -33,6 +36,9 @@ public final class WindowWriter<Target> {
         var frame: CGRect
         var resize: Bool
         var screens: [CGRect]
+        /// Restoring: the caller checks the result right after the correction and then
+        /// stops everything, so the final position cannot wait for an animation.
+        var hurried = false
         var retries = 2
     }
     private let lock = NSLock()
@@ -48,15 +54,17 @@ public final class WindowWriter<Target> {
     private var sizeOwed: Set<String> = []
     private let delays: Delays
     private let send: (Target, Step) -> Outcome
+    private let read: (Target) -> CGRect?
     /// Called on the app's queue, once a request reached its window or failed.
     private let report: (String, CGRect, Failure?) -> Void
 
     public init(
         delays: Delays = Delays(), send: @escaping (Target, Step) -> Outcome,
-        report: @escaping (String, CGRect, Failure?) -> Void
+        read: @escaping (Target) -> CGRect?, report: @escaping (String, CGRect, Failure?) -> Void
     ) {
         self.delays = delays
         self.send = send
+        self.read = read
         self.report = report
     }
 
@@ -71,6 +79,7 @@ public final class WindowWriter<Target> {
         var request = Request(
             generation: generation, target: target, app: app, from: from, frame: frame, resize: resize,
             screens: screens)
+        request.hurried = wait
         if sizeOwed.contains(id) { request.resize = true }
         if request.resize { sizeOwed.insert(id) }
         let queued = waiting[id]
@@ -191,17 +200,34 @@ public final class WindowWriter<Target> {
         case .refused(let code): finish(id, request, .stagingMove(code))
         }
     }
+    /// Puts the window where the resize was to leave it. Some apps (Safari) animate a
+    /// resize, and a move in the middle stops it there, so one still at another size
+    /// gets longer, and is asked for the size once more if it stays there.
+    private func correct(_ id: String, _ request: Request, patient: Bool) {
+        let target = request.frame
+        if !request.hurried, let now = read(request.target) {
+            let sized = abs(now.width - target.width) <= 1 && abs(now.height - target.height) <= 1
+            if sized, abs(now.minX - target.minX) <= 1, abs(now.minY - target.minY) <= 1 { return }
+            if !sized {
+                if patient {
+                    later(id, request, after: delays.animation) { self.correct(id, request, patient: false) }
+                    return
+                }
+                _ = send(request.target, .size(target.size))
+            }
+        }
+        guard isCurrent(id, request) else { return }
+        switch send(request.target, .position(target.origin)) {
+        case .done: break
+        case .busy(let code), .refused(let code): finish(id, request, .finalPosition(code))
+        }
+    }
     private func sendSize(_ id: String, _ request: Request) {
         switch send(request.target, .size(request.frame.size)) {
         case .done:
             sizeSent(id, request)
             // Let the app finish its native resize before correcting its origin.
-            later(id, request, after: delays.correction) {
-                switch self.send(request.target, .position(request.frame.origin)) {
-                case .done: break
-                case .busy(let code), .refused(let code): self.finish(id, request, .finalPosition(code))
-                }
-            }
+            later(id, request, after: delays.correction) { self.correct(id, request, patient: true) }
             finish(id, request, nil)
         case .busy(let code): if !retry(id, request) { finish(id, request, .resize(code)) }
         case .refused(let code): finish(id, request, .resize(code))

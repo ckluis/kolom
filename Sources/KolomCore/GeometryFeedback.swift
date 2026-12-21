@@ -20,6 +20,13 @@ public struct GeometryFeedback {
         guard requests[id]?.frame == frame else { return }
         requests[id]?.time = time
     }
+    /// How long an app gets to adopt a frame before what it reports is judged.
+    public static let settling: Double = 0.6
+    /// The window may still be on its way to its last frame (an app can animate a
+    /// resize), so a different one now is not yet a drag or a refusal.
+    public func isSettling(_ id: String, time: Double) -> Bool {
+        requests[id].map { time - $0.time < Self.settling } ?? false
+    }
     public func decision(_ id: String, actual: CGRect, time: Double, userGesture: Bool) -> Decision {
         guard let request = requests[id] else { return .unchanged }
         let target = request.frame
@@ -28,7 +35,7 @@ public struct GeometryFeedback {
             || abs(actual.width - target.width) > 4 || abs(actual.height - target.height) > 4
         guard differs else { return .unchanged }
         if userGesture { return .userChange }
-        guard time - request.time >= 0.6 else { return .settling }
+        guard time - request.time >= Self.settling else { return .settling }
         return request.attempts < 2 ? .retry : .constrained
     }
     public mutating func retain(_ ids: Set<String>) { requests = requests.filter { ids.contains($0.key) } }

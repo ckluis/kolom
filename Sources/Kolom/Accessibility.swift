@@ -48,6 +48,7 @@ final class AccessibilityBridge {
             default: return .refused(status.rawValue)
             }
         },
+        read: { [weak self] in self?.frame($0) },
         report: { [weak self] id, frame, failure in
             DispatchQueue.main.async { self?.noteWrite(id, frame, failure) }
         })
