@@ -36,9 +36,6 @@ public final class WindowWriter<Target> {
         var frame: CGRect
         var resize: Bool
         var screens: [CGRect]
-        /// Restoring: the caller checks the result right after the correction and then
-        /// stops everything, so the final position cannot wait for an animation.
-        var hurried = false
         var retries = 2
     }
     private let lock = NSLock()
@@ -52,6 +49,8 @@ public final class WindowWriter<Target> {
     /// Windows asked for a size that has not been sent: a move that overtakes the
     /// resize must still send it.
     private var sizeOwed: Set<String> = []
+    /// Windows that have their new size but not yet their final position.
+    private var correcting: Set<String> = []
     private let delays: Delays
     private let send: (Target, Step) -> Outcome
     private let read: (Target) -> CGRect?
@@ -79,13 +78,13 @@ public final class WindowWriter<Target> {
         var request = Request(
             generation: generation, target: target, app: app, from: from, frame: frame, resize: resize,
             screens: screens)
-        request.hurried = wait
         if sizeOwed.contains(id) { request.resize = true }
         if request.resize { sizeOwed.insert(id) }
         let queued = waiting[id]
         // The steps skipped were never sent: the window is still where the first began.
         if let queued { request.from = queued.from }
         latest[id] = generation
+        correcting.remove(id)
         waiting[id] = request
         open.insert(id)
         let queue = appQueue(app)
@@ -109,6 +108,13 @@ public final class WindowWriter<Target> {
         defer { lock.unlock() }
         return open.contains(id)
     }
+    /// Something is still to be sent to the window, or to be checked. Restoring waits for
+    /// this: stopping earlier would leave a window partway through an app's animation.
+    public func isUnfinished(_ id: String) -> Bool {
+        lock.lock()
+        defer { lock.unlock() }
+        return open.contains(id) || correcting.contains(id)
+    }
     /// Nothing more is sent, except a step an app is being asked for right now.
     public func cancelAll() {
         lock.lock()
@@ -116,6 +122,7 @@ public final class WindowWriter<Target> {
         waiting.removeAll()
         open.removeAll()
         sizeOwed.removeAll()
+        correcting.removeAll()
         lock.unlock()
     }
     /// Forgets the queues of apps that quit.
@@ -206,9 +213,12 @@ public final class WindowWriter<Target> {
     /// after it has had time for that too.
     private func correct(_ id: String, _ request: Request, round: Int) {
         let target = request.frame
-        if !request.hurried, let now = read(request.target) {
+        if let now = read(request.target) {
             let sized = abs(now.width - target.width) <= 1 && abs(now.height - target.height) <= 1
-            if sized, abs(now.minX - target.minX) <= 1, abs(now.minY - target.minY) <= 1 { return }
+            if sized, abs(now.minX - target.minX) <= 1, abs(now.minY - target.minY) <= 1 {
+                corrected(id, request)
+                return
+            }
             if !sized, round < 2 {
                 if round == 1 { _ = send(request.target, .size(target.size)) }
                 later(id, request, after: delays.animation) { self.correct(id, request, round: round + 1) }
@@ -216,16 +226,26 @@ public final class WindowWriter<Target> {
             }
         }
         guard isCurrent(id, request) else { return }
-        switch send(request.target, .position(target.origin)) {
+        let outcome = send(request.target, .position(target.origin))
+        corrected(id, request)
+        switch outcome {
         case .done: break
         case .busy(let code), .refused(let code): finish(id, request, .finalPosition(code))
         }
+    }
+    private func corrected(_ id: String, _ request: Request) {
+        lock.lock()
+        if latest[id] == request.generation { correcting.remove(id) }
+        lock.unlock()
     }
     private func sendSize(_ id: String, _ request: Request) {
         switch send(request.target, .size(request.frame.size)) {
         case .done:
             sizeSent(id, request)
             // Let the app finish its native resize before correcting its origin.
+            lock.lock()
+            if latest[id] == request.generation { correcting.insert(id) }
+            lock.unlock()
             later(id, request, after: delays.correction) { self.correct(id, request, round: 0) }
             finish(id, request, nil)
         case .busy(let code): if !retry(id, request) { finish(id, request, .resize(code)) }
