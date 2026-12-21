@@ -10,6 +10,16 @@ private final class FakeApps {
     private var reports: [(String, CGRect, Writer.Failure?)] = []
     private var script: [String: [Writer.Outcome]] = [:]
     var delay: [String: Double] = [:]
+    /// What each window reports, one reading after another; the last one stays.
+    private var readings: [String: [CGRect]] = [:]
+    func show(_ target: String, _ frames: [CGRect]) { readings[target] = frames }
+    func read(_ target: String) -> CGRect? {
+        lock.lock()
+        defer { lock.unlock() }
+        guard let frames = readings[target], let first = frames.first else { return nil }
+        if frames.count > 1 { readings[target]?.removeFirst() }
+        return first
+    }
     func plan(_ target: String, _ outcomes: [Writer.Outcome]) { script[target] = outcomes }
     func answer(_ target: String, _ step: Writer.Step) -> Writer.Outcome {
         Thread.sleep(forTimeInterval: delay[target] ?? 0)
@@ -48,8 +58,8 @@ func windowWriterChecks() throws {
     }
     let apps = FakeApps()
     let writer = WindowWriter<String>(
-        delays: .init(staging: 0.03, correction: 0.05, firstRetry: 0.03, secondRetry: 0.03),
-        send: { apps.answer($0, $1) }, report: { apps.note($0, $1, $2) })
+        delays: .init(staging: 0.03, correction: 0.05, animation: 0.05, firstRetry: 0.03, secondRetry: 0.03),
+        send: { apps.answer($0, $1) }, read: { apps.read($0) }, report: { apps.note($0, $1, $2) })
     func move(_ id: String, app: Int32, _ frame: CGRect, resize: Bool = false, wait: Bool = false) {
         writer.move(id, app: app, target: id, from: start, to: frame, resize: resize, screens: screens, wait: wait)
     }
@@ -88,6 +98,23 @@ func windowWriterChecks() throws {
         apps.steps("staged"),
         [.position(CGPoint(x: 20, y: 40)), .size(CGSize(width: 1550, height: 800)), .position(CGPoint(x: 20, y: 40))])
 
+    // An app that animates its resize is left to finish; one stopped halfway is asked again.
+    let wide = at(100, width: 700)
+    apps.show("animated", [CGRect(x: 100, y: 45, width: 660, height: 795), wide])
+    move("animated", app: 9, wide, resize: true)
+    Thread.sleep(forTimeInterval: 0.3)
+    XCTAssertEqual(apps.steps("animated"), [.size(wide.size)])
+    apps.show("halfway", [CGRect(x: 100, y: 45, width: 660, height: 795)])
+    move("halfway", app: 10, wide, resize: true)
+    settle { apps.steps("halfway").count == 3 }
+    XCTAssertEqual(apps.steps("halfway"), [.size(wide.size), .size(wide.size), .position(wide.origin)])
+
+    // Restoring does not wait for an animation: the final position goes on time.
+    apps.show("hurried", [CGRect(x: 100, y: 45, width: 660, height: 795)])
+    move("hurried", app: 11, wide, resize: true, wait: true)
+    settle(0.5) { apps.steps("hurried").count == 2 }
+    XCTAssertEqual(apps.steps("hurried"), [.size(wide.size), .position(wide.origin)])
+
     // Busy is tried again; a refusal and an app that never answers are reported once.
     apps.plan("busy", [.busy(-25204), .busy(-25204), .done])
     move("busy", app: 5, at(8))
@@ -120,6 +147,9 @@ func windowWriterChecks() throws {
     feedback.delivered("a", frame: at(9), time: 20)
     XCTAssertEqual(feedback.decision("a", actual: at(50), time: 12.3, userGesture: false), .settling)
     XCTAssertEqual(feedback.decision("a", actual: at(50), time: 12.7, userGesture: false), .retry)
+    XCTAssertTrue(feedback.isSettling("a", time: 12.3))
+    XCTAssertFalse(feedback.isSettling("a", time: 12.7))
+    XCTAssertFalse(feedback.isSettling("b", time: 12.3))
     print("PASS: a slow app delays only its own windows, and every window ends at its newest frame and size")
 }
 

@@ -476,8 +476,12 @@ final class KolomController: ObservableObject {
                 && !absentWindows.contains(w.id)
             {
                 guard let previous = expected[w.id], let display = displayForWindow(w.id) else { continue }
-                // Its newest frame is still on the way; this reading is from before.
-                if bridge.isMoving(w.id) {
+                // Its newest frame is still on the way, so this reading is from before; or a
+                // click came while the app was still taking it. A real drag shows later too.
+                if bridge.isMoving(w.id)
+                    || (gestureWindow == w.id
+                        && geometryFeedback.isSettling(w.id, time: Date().timeIntervalSinceReferenceDate))
+                {
                     geometryUndecided = true
                     if gestureWindow == w.id { gesturePending = true }
                     continue
