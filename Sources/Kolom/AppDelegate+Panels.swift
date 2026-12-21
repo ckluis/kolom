@@ -227,7 +227,7 @@ extension AppDelegate {
                 let tracking = (resizePanels[key]?.contentView as? ResizeHandle)?.isDragging ?? false
                 if let edge = columnResizeHandleFrame(rect, viewport: area, tracking: tracking) {
                     needed.insert(key)
-                    let panel = resizePanels[key] ?? makeRail()
+                    let panel = resizePanels[key] ?? makeHandlePanel()
                     let handle = (panel.contentView as? ResizeHandle) ?? ResizeHandle()
                     handle.vertical = false
                     handle.value = { [weak model] in
@@ -253,7 +253,7 @@ extension AppDelegate {
                     guard let rect = frames[tile.id], rect.minX < area.maxX, rect.maxX > area.minX else { continue }
                     let key = "height-" + col.id.uuidString + tile.id
                     needed.insert(key)
-                    let panel = resizePanels[key] ?? makeRail()
+                    let panel = resizePanels[key] ?? makeHandlePanel()
                     let handle = (panel.contentView as? ResizeHandle) ?? ResizeHandle()
                     handle.vertical = true
                     handle.value = { [weak model] in
@@ -287,6 +287,13 @@ extension AppDelegate {
         let p = RailPanel(
             contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         configure(p)
+        return p
+    }
+    /// A clear panel takes clicks only where it has drawn, which for a handle is its
+    /// 2 × 48 point grip; setting this explicitly makes the whole panel take them.
+    func makeHandlePanel() -> RailPanel {
+        let p = makeRail()
+        p.ignoresMouseEvents = false
         return p
     }
     func makePanel() -> NSPanel {
