@@ -1,3 +1,8 @@
+## 0.2.36 — 2026-12-22
+
+- **Hiding and showing an app leaves the strip as it was.** A window scrolled out of view could come back over the others when its app was shown again (⌘H, then a click in the Dock), and stay there. Kolom now puts it back out of view.
+- A hidden app no longer leaves an empty column behind when its window was scrolled out of view.
+
 ## 0.2.35 — 2026-12-21
 
 - **Move and stack windows from the keyboard.** ⌃⌥⇧← and ⌃⌥⇧→ trade places with the next column, or take a window out of its stack on that side. ⌃⌥⇧↑ and ⌃⌥⇧↓ move it within its stack; a window on its own is stacked with the column beside it. In a grid, windows trade places and the grid keeps its shape.
