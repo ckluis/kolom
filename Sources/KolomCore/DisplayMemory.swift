@@ -107,6 +107,8 @@ public struct DisplayMemory: Codable {
                 }
             }
         }
+        let before = workspaces
+        var returned: Set<String> = []
         for id in connected {
             if let home = detached.removeValue(forKey: id) {
                 for window in home.windowIDs {
@@ -114,8 +116,17 @@ public struct DisplayMemory: Codable {
                 }
                 let current = workspaces[id] ?? Workspace()
                 workspaces[id] = Workspace(columns: home.columns + current.columns, focus: home.focus ?? current.focus)
+                // It shows again what it showed when it went.
+                workspaces[id]?.offset = home.offset
+                returned.insert(id)
             }
             if workspaces[id] == nil { workspaces[id] = Workspace() }
+        }
+        // A strip that gave windows back keeps its view, or shows its last column when only
+        // those were in it: never an empty desktop.
+        for (id, old) in before where !returned.contains(id) {
+            guard let now = workspaces[id], !now.columns.isEmpty, now.columns.count < old.columns.count else { continue }
+            workspaces[id]?.holdView(from: old, orLast: true)
         }
     }
 }

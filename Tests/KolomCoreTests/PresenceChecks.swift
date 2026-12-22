@@ -41,13 +41,13 @@ func presenceChecks() throws {
         // A window found once is no longer held; absence tracking takes over.
         held = hold.held(discovered: ["late"], now: 105, isRunning: running, isBusy: busy)
         XCTAssertEqual(held, ["busy", "closed"])
-        XCTAssertEqual(hold.held(discovered: [], now: 106, isRunning: running, isBusy: busy), ["busy", "closed"])
+        XCTAssertEqual(hold.held(discovered: ["found"], now: 106, isRunning: running, isBusy: busy), ["busy", "closed"])
         // After the grace only a busy app's window waits, and a dropped window never returns.
-        held = hold.held(discovered: [], now: 116, isRunning: running, isBusy: busy)
+        held = hold.held(discovered: ["found"], now: 116, isRunning: running, isBusy: busy)
         XCTAssertEqual(held, ["busy"])
-        held = hold.held(discovered: [], now: 117, isRunning: running, isBusy: { _ in false })
+        held = hold.held(discovered: ["found"], now: 117, isRunning: running, isBusy: { _ in false })
         XCTAssertTrue(held.isEmpty)
-        XCTAssertTrue(hold.held(discovered: [], now: 118, isRunning: running, isBusy: busy).isEmpty)
+        XCTAssertTrue(hold.held(discovered: ["found"], now: 118, isRunning: running, isBusy: busy).isEmpty)
         XCTAssertEqual(hold.dropped, ["quit", "closed", "busy"])
 
         // Held windows keep their column and stack through a pass that misses them,

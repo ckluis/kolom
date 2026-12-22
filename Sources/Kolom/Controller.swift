@@ -277,7 +277,9 @@ final class KolomController: ObservableObject {
     var absentWindows: Set<String> = []
     /// The temporary display staircase and the pointer routing that keeps crossings on the desk.
     lazy var arrangement = DisplayArrangement(
-        read: { Self.displayFrames() }, write: { Self.configureDisplays($0, $1) }, primary: { CGMainDisplayID() },
+        read: { Self.displayFrames() },
+        // A smoke run may stand beside a working Kolom, whose displays these are.
+        write: { SmokeMode.active ? .cannotComplete : Self.configureDisplays($0, $1) }, primary: { CGMainDisplayID() },
         mirrored: { CGDisplayIsInMirrorSet($0) != 0 },
         identify: { CGDisplayCreateUUIDFromDisplayID($0).map { CFUUIDCreateString(nil, $0.takeRetainedValue()) as String } },
         stateURL: storage.appendingPathComponent("display-arrangement.json"),
@@ -613,6 +615,9 @@ final class KolomController: ObservableObject {
             discovered: Set(fresh.keys), now: Date().timeIntervalSinceReferenceDate,
             isRunning: { self.isRunning(windowID: $0) },
             isBusy: { [bridge] id in Int32(id.prefix { $0 != ":" }).map(bridge.unresponsivePIDs.contains) ?? false })
+        if fresh.isEmpty, !held.isEmpty {
+            record("nothing seen", ["held": held.count, "onScreen": bridge.desktopSignature().windows.count, "access": bridge.trusted])
+        }
         noteStartupHold(held)
         geometryFeedback.retain(Set(fresh.keys).union(suspended.keys))
         displayMemory.prune(live: Set(fresh.keys).union(suspended.keys).union(held))

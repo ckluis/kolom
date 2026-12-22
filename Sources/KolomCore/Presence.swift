@@ -53,7 +53,9 @@ public struct StartupHold {
     public private(set) var waiting: Set<String>
     /// Saved windows let go without being found.
     public private(set) var dropped: Set<String> = []
-    public let until: Double
+    public private(set) var until: Double
+    /// After a time with no windows to be seen at all, how long the rest get to follow.
+    public static let afterBlank: Double = 5
     public init(_ saved: Set<String> = [], until: Double = 0) {
         waiting = saved
         self.until = until
@@ -62,6 +64,8 @@ public struct StartupHold {
         discovered: Set<String>, now: Double, isRunning: (String) -> Bool, isBusy: (String) -> Bool
     ) -> Set<String> {
         let missing = waiting.subtracting(discovered)
+        // Not one window of any app: this says nothing about the saved ones.
+        if discovered.isEmpty { until = max(until, now + Self.afterBlank) }
         waiting = missing.filter { isRunning($0) && (now < until || isBusy($0)) }
         dropped.formUnion(missing.subtracting(waiting))
         return waiting

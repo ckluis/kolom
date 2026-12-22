@@ -87,7 +87,8 @@ public struct Workspace: Codable, Equatable {
         }
     }
     /// Columns that came or went to the left of the view do not move what is in view.
-    public mutating func holdView(from before: Workspace, gap: Double = StripGap.width) {
+    /// `orLast`: when nothing that was in view is left, the last column is shown.
+    public mutating func holdView(from before: Workspace, gap: Double = StripGap.width, orLast: Bool = false) {
         guard !before.columns.isEmpty else { return }
         func starts(_ columns: [Column]) -> [Double] { columns.reduce(into: [0]) { $0.append($0.last! + $1.width + gap) } }
         let old = starts(before.columns), new = starts(columns), after = columns
@@ -97,6 +98,10 @@ public struct Workspace: Codable, Equatable {
         let next = before.columns[first...].lazy.compactMap { column in
             after.firstIndex { $0.id == column.id }
         }.first ?? after.count
+        if orLast, first < before.columns.count, next == after.count, let last = after.indices.last {
+            offset = new[last]
+            return
+        }
         offset = before.offset + new[next] - old[first]
     }
     @discardableResult public mutating func remove(_ id: String) -> Tile? {
