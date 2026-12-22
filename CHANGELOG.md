@@ -1,3 +1,7 @@
+## 0.2.38 — 2026-12-22
+
+- **Choose the gaps between windows**: narrow (8 points), standard (16) or wide (24), in the menu bar menu or the guide under **Displays**. Columns keep their share of the screen, so two halves still fill it exactly.
+
 ## 0.2.37 — 2026-12-22
 
 - **Full screen and switching Spaces work after a display was unplugged.** Kolom still counted unplugged displays as showing their old Space, so it moved windows that were on a Space out of view. macOS then jumped back to that Space, and the window lost its place and width.

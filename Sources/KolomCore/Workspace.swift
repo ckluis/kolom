@@ -87,7 +87,7 @@ public struct Workspace: Codable, Equatable {
         }
     }
     /// Columns that came or went to the left of the view do not move what is in view.
-    public mutating func holdView(from before: Workspace, gap: Double = 16) {
+    public mutating func holdView(from before: Workspace, gap: Double = StripGap.width) {
         guard !before.columns.isEmpty else { return }
         func starts(_ columns: [Column]) -> [Double] { columns.reduce(into: [0]) { $0.append($0.last! + $1.width + gap) } }
         let old = starts(before.columns), new = starts(columns), after = columns
@@ -218,7 +218,7 @@ public struct Workspace: Codable, Equatable {
         }
         return changed
     }
-    public mutating func setHeight(_ id: String, height: Double, availableHeight: Double, gap: Double = 16) {
+    public mutating func setHeight(_ id: String, height: Double, availableHeight: Double, gap: Double = StripGap.width) {
         guard let c = columnIndex(id), columns[c].tiles.count > 1,
             let i = columns[c].tiles.firstIndex(where: { $0.id == id })
         else { return }
@@ -248,8 +248,8 @@ public struct Workspace: Codable, Equatable {
             Set(ids).count == ids.count,
             Set(windowIDs).isDisjoint(with: ids), viewport.width.isFinite, viewport.height.isFinite
         else { return nil }
-        let width = (viewport.width - Double(count - 1) * 16) / Double(count)
-        let height = (viewport.height - Double(rows - 1) * 16) / Double(rows)
+        let width = (viewport.width - Double(count - 1) * StripGap.width) / Double(count)
+        let height = (viewport.height - Double(rows - 1) * StripGap.width) / Double(rows)
         guard width >= 260, height >= 120 else { return nil }
         let group = UUID()
         for c in 0..<count {
@@ -262,7 +262,7 @@ public struct Workspace: Codable, Equatable {
         focus = ids.first
         return group
     }
-    public mutating func reveal(_ id: String, viewportWidth: Double, gap: Double = 16) {
+    public mutating func reveal(_ id: String, viewportWidth: Double, gap: Double = StripGap.width) {
         guard let c = columnIndex(id) else { return }
         if let group = columns[c].gridID, let first = columns.firstIndex(where: { $0.gridID == group }),
             let last = columns.lastIndex(where: { $0.gridID == group }),
@@ -286,7 +286,7 @@ public struct Workspace: Codable, Equatable {
         clampOffset(viewportWidth: viewportWidth, gap: gap)
         focus = id
     }
-    public mutating func clampOffset(viewportWidth: Double, gap: Double = 16, desktopTail: Bool = false) {
+    public mutating func clampOffset(viewportWidth: Double, gap: Double = StripGap.width, desktopTail: Bool = false) {
         let total = columns.reduce(0) { $0 + $1.width } + Double(max(0, columns.count - 1)) * gap
         offset = max(
             0,
@@ -294,7 +294,7 @@ public struct Workspace: Codable, Equatable {
                 offset,
                 max(0, desktopTail && !columns.isEmpty ? total + gap + viewportWidth * 0.1 : total - viewportWidth)))
     }
-    public func frames(in viewport: CGRect, gap: Double = 16) -> [String: CGRect] {
+    public func frames(in viewport: CGRect, gap: Double = StripGap.width) -> [String: CGRect] {
         var x = viewport.minX - offset
         var result: [String: CGRect] = [:]
         for col in columns {
@@ -323,7 +323,7 @@ public func accessibilityRect(_ rect: CGRect, primaryTop: Double) -> CGRect {
 
 extension Workspace {
     /// Continuous viewport movement must not mutate the currently focused window.
-    public mutating func scroll(by delta: Double, viewportWidth: Double, gap: Double = 16, desktopTail: Bool = false) {
+    public mutating func scroll(by delta: Double, viewportWidth: Double, gap: Double = StripGap.width, desktopTail: Bool = false) {
         offset += delta
         clampOffset(viewportWidth: viewportWidth, gap: gap, desktopTail: desktopTail)
     }

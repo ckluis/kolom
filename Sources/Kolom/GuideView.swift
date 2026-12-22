@@ -198,6 +198,9 @@ struct GuideView: View {
         }
         card("Look", symbol: "paintpalette") {
             ThemePicker()
+            Picker("Gaps between windows", selection: Binding(get: { StripGap.current }, set: { model.setGap($0) })) {
+                ForEach(StripGap.allCases, id: \.self) { Text($0.name) }
+            }.pickerStyle(.segmented)
             Text("Wallpaper keeps your picture with clear rails; Light and Dark tint the desktop. Your wallpaper always comes back.")
                 .foregroundStyle(.secondary)
         }

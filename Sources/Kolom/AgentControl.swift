@@ -400,11 +400,12 @@ final class AgentControl {
                     if let target = self.model.displays.first(where: { $0.id == op.displayID }) {
                         let area = self.model.viewport(target)
                         let index = op.createdIDs.count - 1
-                        let width = (area.width - Double(op.columns - 1) * 16) / Double(op.columns)
-                        let height = (area.height - Double(op.rows - 1) * 16) / Double(op.rows)
+                        let gap = StripGap.width
+                        let width = (area.width - Double(op.columns - 1) * gap) / Double(op.columns)
+                        let height = (area.height - Double(op.rows - 1) * gap) / Double(op.rows)
                         let provisional = CGRect(
-                            x: area.minX + Double(index / op.rows) * (width + 16),
-                            y: area.minY + Double(index % op.rows) * (height + 16), width: width, height: height)
+                            x: area.minX + Double(index / op.rows) * (width + gap),
+                            y: area.minY + Double(index % op.rows) * (height + gap), width: width, height: height)
                         self.model.bridge.setFrame(window, provisional)
                     }
                 }

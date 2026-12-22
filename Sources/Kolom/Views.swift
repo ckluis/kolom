@@ -269,7 +269,7 @@ struct CommandsView: View {
                                                 $0.tiles.contains(where: { $0.id == id })
                                             })?.tiles.count
                                         {
-                                            model.height(id, $0 * (model.viewport(d).height - Double(count - 1) * 16))
+                                            model.height(id, $0 * (model.viewport(d).height - Double(count - 1) * StripGap.width))
                                         }
                                     }), in: 0.2...0.8
                             ).accessibilityLabel("Window height within stack")

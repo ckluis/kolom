@@ -21,7 +21,7 @@ public struct SpaceStrips: Codable, Equatable {
     /// Each display's Spaces in order, to follow a reconnect that renumbers them.
     public private(set) var order: [String: [UInt64]] = [:]
     /// Strips of Spaces not shown, by display and Space.
-    public private(set) var stashed: [String: [UInt64: Workspace]] = [:]
+    public internal(set) var stashed: [String: [UInt64: Workspace]] = [:]
 
     /// The displays connected at the last reading. The others keep their entries above for
     /// when they return, but show nothing meanwhile.
