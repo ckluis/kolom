@@ -14,16 +14,18 @@ public final class WindowWriter<Target> {
         case refused(Int32)
     }
     public enum Failure: Equatable { case move(Int32), stagingMove(Int32), resize(Int32), finalPosition(Int32) }
-    /// How long the app gets after a staging move, after a resize, and before each retry.
+    /// How long the app gets after a staging move, after each later step, between two looks
+    /// at a window that is still changing, and before each retry. `patience` bounds the looking.
     public struct Delays {
-        public var staging, correction, animation, firstRetry, secondRetry: Double
+        public var staging, correction, look, patience, firstRetry, secondRetry: Double
         public init(
-            staging: Double = 0.06, correction: Double = 0.2, animation: Double = 0.3, firstRetry: Double = 0.25,
-            secondRetry: Double = 0.75
+            staging: Double = 0.06, correction: Double = 0.2, look: Double = 0.08, patience: Double = 3,
+            firstRetry: Double = 0.25, secondRetry: Double = 0.75
         ) {
             self.staging = staging
             self.correction = correction
-            self.animation = animation
+            self.look = look
+            self.patience = patience
             self.firstRetry = firstRetry
             self.secondRetry = secondRetry
         }
@@ -49,8 +51,9 @@ public final class WindowWriter<Target> {
     /// Windows asked for a size that has not been sent: a move that overtakes the
     /// resize must still send it.
     private var sizeOwed: Set<String> = []
-    /// Windows that have their new size but not yet their final position.
-    private var correcting: Set<String> = []
+    /// Windows asked for a new size that have not been seen to have it. A later move does
+    /// not clear this: an app that animates its resize (Safari) stops it at every move.
+    private var unsettled: Set<String> = []
     private let delays: Delays
     private let send: (Target, Step) -> Outcome
     private let read: (Target) -> CGRect?
@@ -84,7 +87,6 @@ public final class WindowWriter<Target> {
         // The steps skipped were never sent: the window is still where the first began.
         if let queued { request.from = queued.from }
         latest[id] = generation
-        correcting.remove(id)
         waiting[id] = request
         open.insert(id)
         let queue = appQueue(app)
@@ -113,7 +115,13 @@ public final class WindowWriter<Target> {
     public func isUnfinished(_ id: String) -> Bool {
         lock.lock()
         defer { lock.unlock() }
-        return open.contains(id) || correcting.contains(id)
+        return open.contains(id) || unsettled.contains(id)
+    }
+    /// The user has taken hold of the window: its size is theirs now, so stop seeing to it.
+    public func letGo(_ id: String) {
+        lock.lock()
+        if !open.contains(id), unsettled.remove(id) != nil { latest.removeValue(forKey: id) }
+        lock.unlock()
     }
     /// Nothing more is sent, except a step an app is being asked for right now.
     public func cancelAll() {
@@ -122,7 +130,7 @@ public final class WindowWriter<Target> {
         waiting.removeAll()
         open.removeAll()
         sizeOwed.removeAll()
-        correcting.removeAll()
+        unsettled.removeAll()
         lock.unlock()
     }
     /// Forgets the queues of apps that quit.
@@ -163,7 +171,10 @@ public final class WindowWriter<Target> {
         let current = latest[id] == request.generation
         if current {
             open.remove(id)
-            if failure != nil { sizeOwed.remove(id) }
+            if failure != nil {
+                sizeOwed.remove(id)
+                unsettled.remove(id)
+            }
         }
         lock.unlock()
         // A newer request will report for this window.
@@ -186,7 +197,10 @@ public final class WindowWriter<Target> {
         let position = Step.position(request.frame.origin)
         guard request.resize else {
             switch send(request.target, position) {
-            case .done: finish(id, request, nil)
+            case .done:
+                // This move may have stopped a resize partway; look once the moves end.
+                if isUnsettled(id) { settle(id, request) }
+                finish(id, request, nil)
             case .busy(let code): if !retry(id, request) { finish(id, request, .move(code)) }
             case .refused(let code): finish(id, request, .move(code))
             }
@@ -207,46 +221,89 @@ public final class WindowWriter<Target> {
         case .refused(let code): finish(id, request, .stagingMove(code))
         }
     }
-    /// Puts the window where the resize was to leave it. Some apps (Safari) animate both
-    /// moves and resizes, and each stops the other where it is. So a window still at
-    /// another size gets longer, then is asked for the size once more, and is moved only
-    /// after it has had time for that too.
-    private func correct(_ id: String, _ request: Request, round: Int) {
+    /// Sees a resized window to its frame. Some apps (Safari) animate both moves and
+    /// resizes, for longer when they are busy, and each stops the other where it is. So
+    /// nothing is sent while the window is still changing; once it is still, it is asked
+    /// for what is missing, one thing at a time, a limited number of times.
+    private struct Settling {
+        var last: CGRect?
+        var sizes = 0, moves = 0
+        let end: Date
+    }
+    private func settle(_ id: String, _ request: Request) {
+        let state = Settling(end: Date().addingTimeInterval(delays.patience))
+        later(id, request, after: delays.correction) { self.look(id, request, state) }
+    }
+    private func look(_ id: String, _ request: Request, _ state: Settling) {
         let target = request.frame
-        if let now = read(request.target) {
-            let sized = abs(now.width - target.width) <= 1 && abs(now.height - target.height) <= 1
-            if sized, abs(now.minX - target.minX) <= 1, abs(now.minY - target.minY) <= 1 {
-                corrected(id, request)
-                return
-            }
-            if !sized, round < 2 {
-                if round == 1 { _ = send(request.target, .size(target.size)) }
-                later(id, request, after: delays.animation) { self.correct(id, request, round: round + 1) }
-                return
-            }
+        var state = state
+        func near(_ a: CGFloat, _ b: CGFloat) -> Bool { abs(a - b) <= 1 }
+        guard let now = read(request.target) else {
+            // Nothing to go by (the app is not answering): leave it in its place.
+            ask(id, request, .position(target.origin))
+            settled(id, request)
+            return
         }
-        guard isCurrent(id, request) else { return }
-        let outcome = send(request.target, .position(target.origin))
-        corrected(id, request)
-        switch outcome {
-        case .done: break
-        case .busy(let code), .refused(let code): finish(id, request, .finalPosition(code))
+        let sized = near(now.width, target.width) && near(now.height, target.height)
+        let placed = near(now.minX, target.minX) && near(now.minY, target.minY)
+        if sized && placed {
+            settled(id, request)
+            return
+        }
+        let still = state.last.map {
+            abs($0.minX - now.minX) + abs($0.minY - now.minY) + abs($0.width - now.width) + abs($0.height - now.height) < 0.5
+        }
+        if still != true, Date() < state.end {
+            state.last = now
+            later(id, request, after: delays.look) { self.look(id, request, state) }
+            return
+        }
+        // Asked for its size again at first, and once more if it has been moved since: the
+        // screen's edge may have been in the way. An app that keeps its own size is left so.
+        let step: Step
+        if !sized, state.sizes == 0 || (state.sizes == 1 && state.moves == 1) {
+            state.sizes += 1
+            step = .size(target.size)
+        } else if !placed, state.moves < 2 {
+            state.moves += 1
+            step = .position(target.origin)
+        } else {
+            settled(id, request)
+            return
+        }
+        guard isCurrent(id, request), ask(id, request, step) else { return }
+        state.last = nil
+        later(id, request, after: delays.correction) { self.look(id, request, state) }
+    }
+    /// Returns false when the app would not take it, which ends the settling.
+    @discardableResult private func ask(_ id: String, _ request: Request, _ step: Step) -> Bool {
+        switch send(request.target, step) {
+        case .done: return true
+        case .busy(let code), .refused(let code):
+            settled(id, request)
+            if case .size = step { finish(id, request, .resize(code)) } else { finish(id, request, .finalPosition(code)) }
+            return false
         }
     }
-    private func corrected(_ id: String, _ request: Request) {
+    private func isUnsettled(_ id: String) -> Bool {
         lock.lock()
-        if latest[id] == request.generation { correcting.remove(id) }
+        defer { lock.unlock() }
+        return unsettled.contains(id)
+    }
+    private func settled(_ id: String, _ request: Request) {
+        lock.lock()
+        if latest[id] == request.generation { unsettled.remove(id) }
         lock.unlock()
     }
     private func sendSize(_ id: String, _ request: Request) {
         switch send(request.target, .size(request.frame.size)) {
         case .done:
             sizeSent(id, request)
-            // Let the app finish its native resize before correcting its origin.
             lock.lock()
-            if latest[id] == request.generation { correcting.insert(id) }
+            // Even when a newer move is waiting: that move looks after it.
+            if latest[id] != nil { unsettled.insert(id) }
             lock.unlock()
-            later(id, request, after: delays.correction) { self.correct(id, request, round: 0) }
+            settle(id, request)
             finish(id, request, nil)
         case .busy(let code): if !retry(id, request) { finish(id, request, .resize(code)) }
         case .refused(let code): finish(id, request, .resize(code))

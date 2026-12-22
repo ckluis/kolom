@@ -1,3 +1,8 @@
+## 0.2.34 — 2026-12-21
+
+- **Safari windows end at the right size.** Safari animates a resize, and any move stops it partway. Scrolling the strip right after a resize could leave a window up to 185 points off in a simulation, and nothing asked again. Kolom now watches a resized window until it is still, then asks for whatever is missing. A slow app is no longer cut off after 0.8 seconds. The same goes for putting windows back on pause and quit.
+- Dragging a window while Kolom is still sizing it hands it to you at once.
+
 ## 0.2.33 — 2026-12-21
 
 - **Fixed a crash in the Disk Map after removing a folder.** If something inside the removed folder was selected, the side panel could read a folder that was already gone. Removing a folder now also clears anything inside it from the selection and from Back and Forward.

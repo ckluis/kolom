@@ -163,6 +163,8 @@ final class SmokeTest {
                 },
                 done: {
                     guard let panel = self.handlePanel else { return false }
+                    // The lock screen is over everything, so no window can be found under a point.
+                    if Self.screenIsLocked { return true }
                     return (0..<10).allSatisfy { x in
                         stride(from: 5, to: 300, by: 10).allSatisfy { y in
                             NSWindow.windowNumber(
@@ -174,6 +176,7 @@ final class SmokeTest {
                 check: {
                     self.handlePanel?.close()
                     self.handlePanel = nil
+                    if Self.screenIsLocked { print("smoke: SKIPPED the resize handle's area, the screen is locked") }
                     return nil
                 }),
             Step(
@@ -189,6 +192,9 @@ final class SmokeTest {
         ]
     }
 
+    private static var screenIsLocked: Bool {
+        (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true
+    }
     /// Scrolls made-up strips on every display at 60 frames a second. No window is moved.
     private func scrollStrip(frames: Int) {
         let element = AXUIElementCreateApplication(getpid())

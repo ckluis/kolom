@@ -58,7 +58,7 @@ func windowWriterChecks() throws {
     }
     let apps = FakeApps()
     let writer = WindowWriter<String>(
-        delays: .init(staging: 0.03, correction: 0.05, animation: 0.05, firstRetry: 0.03, secondRetry: 0.03),
+        delays: .init(staging: 0.03, correction: 0.05, look: 0.02, patience: 0.6, firstRetry: 0.03, secondRetry: 0.03),
         send: { apps.answer($0, $1) }, read: { apps.read($0) }, report: { apps.note($0, $1, $2) })
     func move(_ id: String, app: Int32, _ frame: CGRect, resize: Bool = false, wait: Bool = false) {
         writer.move(id, app: app, target: id, from: start, to: frame, resize: resize, screens: screens, wait: wait)
@@ -106,18 +106,22 @@ func windowWriterChecks() throws {
     XCTAssertEqual(apps.steps("animated"), [.size(wide.size)])
     apps.show("halfway", [CGRect(x: 100, y: 45, width: 660, height: 795)])
     move("halfway", app: 10, wide, resize: true)
-    settle { apps.steps("halfway").count == 3 }
-    XCTAssertEqual(apps.steps("halfway"), [.size(wide.size), .size(wide.size), .position(wide.origin)])
+    settle { !writer.isUnfinished("halfway") }
+    // It never complies: asked a limited number of times, then left in its place.
+    XCTAssertEqual(
+        apps.steps("halfway"),
+        [.size(wide.size), .size(wide.size), .position(wide.origin), .size(wide.size), .position(wide.origin)])
 
-    // The size asked for again is animated too: nothing may be sent while it is.
-    let short = CGRect(x: 100, y: 45, width: 660, height: 795)
-    apps.show("resumed", [short, short, wide])
-    move("resumed", app: 12, wide, resize: true)
-    Thread.sleep(forTimeInterval: 0.4)
-    XCTAssertEqual(apps.steps("resumed"), [.size(wide.size), .size(wide.size)])
+    // An app that keeps its own size but is in place is asked twice, and not moved.
+    apps.show("fixedSize", [at(100, width: 660)])
+    move("fixedSize", app: 13, wide, resize: true)
+    settle { !writer.isUnfinished("fixedSize") }
+    XCTAssertEqual(apps.steps("fixedSize"), [.size(wide.size), .size(wide.size)])
 
     // Restoring waits until the last step is sent, however the app takes its size.
-    apps.show("back", [short, short, CGRect(x: 90, y: 40, width: 700, height: 800)])
+    let short = CGRect(x: 100, y: 45, width: 660, height: 795)
+    let off = CGRect(x: 90, y: 40, width: 700, height: 800)
+    apps.show("back", [short, short, off, off, wide])
     move("back", app: 11, wide, resize: true, wait: true)
     XCTAssertFalse(writer.isOpen("back"))
     XCTAssertTrue(writer.isUnfinished("back"))
@@ -163,6 +167,78 @@ func windowWriterChecks() throws {
     XCTAssertFalse(feedback.isSettling("a", time: 12.7))
     XCTAssertFalse(feedback.isSettling("b", time: 12.3))
     print("PASS: a slow app delays only its own windows, and every window ends at its newest frame and size")
+}
+
+/// Safari as measured: it animates moves and resizes, each stopping the other where it is.
+private final class AnimatingApp {
+    private let lock = NSLock()
+    private let duration: Double
+    private var from: CGRect, to: CGRect, began = Date.distantPast
+    init(_ frame: CGRect, duration: Double) { (from, to, self.duration) = (frame, frame, duration) }
+    private var shown: CGRect {
+        let t = min(1, Date().timeIntervalSince(began) / duration)
+        func mix(_ a: CGFloat, _ b: CGFloat) -> CGFloat { a + (b - a) * t }
+        return CGRect(
+            x: mix(from.minX, to.minX), y: mix(from.minY, to.minY), width: mix(from.width, to.width),
+            height: mix(from.height, to.height))
+    }
+    var frame: CGRect {
+        lock.lock()
+        defer { lock.unlock() }
+        return shown
+    }
+    func take(_ step: WindowWriter<String>.Step) {
+        lock.lock()
+        defer { lock.unlock() }
+        from = shown
+        switch step {
+        case .position(let origin): to = CGRect(origin: origin, size: from.size)
+        case .size(let size): to = CGRect(origin: from.origin, size: size)
+        }
+        began = Date()
+    }
+}
+
+/// However an animating app is moved while it resizes, it ends at the frame asked for.
+func animatedResizeChecks() throws {
+    let start = CGRect(x: 16, y: 44, width: 1736, height: 979)
+    let goal = CGRect(x: 40, y: 46, width: 1527, height: 1018)
+    let screens = [CGRect(x: 0, y: 0, width: 1920, height: 1080)]
+    // Quick, as measured, and slower than any fixed wait would allow for.
+    for duration in [0.05, 0.25, 0.9] {
+        for moves in [0, 1, 25] {
+            let app = AnimatingApp(start, duration: duration)
+            let writer = WindowWriter<String>(
+                send: { app.take($1); return .done }, read: { _ in app.frame }, report: { _, _, _ in })
+            writer.move("s", app: 1, target: "s", from: start, to: goal, resize: true, screens: screens)
+            var last = goal
+            // A scroll begins while the window is still resizing.
+            Thread.sleep(forTimeInterval: 0.1)
+            for i in 0..<moves {
+                last.origin.x = goal.minX - Double(i + 1) * 9
+                writer.move("s", app: 1, target: "s", from: goal, to: last, resize: false, screens: screens)
+                Thread.sleep(forTimeInterval: 0.008)
+            }
+            let end = Date().addingTimeInterval(6)
+            while writer.isUnfinished("s"), Date() < end { Thread.sleep(forTimeInterval: 0.01) }
+            let ended = app.frame
+            XCTAssertFalse(writer.isUnfinished("s"))
+            XCTAssertTrue(abs(ended.width - last.width) <= 1 && abs(ended.height - last.height) <= 1)
+            XCTAssertTrue(abs(ended.minX - last.minX) <= 1 && abs(ended.minY - last.minY) <= 1)
+        }
+    }
+    // Taken hold of partway: nothing more is asked of it.
+    let app = AnimatingApp(start, duration: 0.5)
+    let writer = WindowWriter<String>(
+        send: { app.take($1); return .done }, read: { _ in app.frame }, report: { _, _, _ in })
+    writer.move("s", app: 1, target: "s", from: goal, to: goal, resize: true, screens: screens)
+    Thread.sleep(forTimeInterval: 0.1)
+    writer.letGo("s")
+    XCTAssertFalse(writer.isUnfinished("s"))
+    app.take(.size(CGSize(width: 900, height: 700)))
+    Thread.sleep(forTimeInterval: 1.2)
+    XCTAssertEqual(app.frame.size, CGSize(width: 900, height: 700))
+    print("PASS: a window that animates its resize ends at its size, even when moved partway or slow")
 }
 
 /// Which strip changes the rails must redraw for.
