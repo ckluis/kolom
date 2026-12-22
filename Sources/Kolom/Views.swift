@@ -159,6 +159,29 @@ struct RailView: View {
         }
     }
 }
+/// Stands in for a window whose app does not answer.
+struct FrozenCard: View {
+    @KolomPreference("kolomTheme") var theme = "Light"
+    let name: String
+    let icon: NSImage
+    let wake: () -> Void
+    var body: some View {
+        VStack(alignment: .leading, spacing: 9) {
+            HStack(spacing: 9) {
+                Image(nsImage: icon).resizable().frame(width: 28, height: 28)
+                Text("\(name) isn’t answering").font(.system(size: 14, weight: .semibold)).lineLimit(1)
+            }
+            Text("Its window can’t be moved here until it does. macOS pauses apps when memory runs out. Force Quit would lose unsaved work.")
+                .font(.system(size: 11.5)).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
+            Spacer(minLength: 0)
+            Button("Resume \(name)", action: wake).controlSize(.regular)
+        }
+        .padding(16).frame(width: 320, height: 176, alignment: .topLeading)
+        .background(RoundedRectangle(cornerRadius: 12).fill(.regularMaterial))
+        .overlay(RoundedRectangle(cornerRadius: 12).strokeBorder(Color.primary.opacity(0.12)))
+        .environment(\.colorScheme, theme == "Light" ? .light : .dark)
+    }
+}
 struct RailDrop: DropDelegate {
     let model: KolomController
     let target: String

@@ -273,6 +273,25 @@ final class KolomController: ObservableObject {
     /// Managing and not waiting to judge a Space change: input may move or focus windows.
     var acting: Bool { managing && !spaceChangeDeferred }
     var absence = AbsenceTracker()
+    var silence = SilenceTracker()
+    /// Apps that stopped answering; a card in their windows' places says so.
+    @Published var frozenApps: Set<pid_t> = []
+    /// Resumes an app macOS paused. It does nothing to one that is running.
+    func wake(_ pid: pid_t) {
+        record("wake", ["pid": Int(pid)])
+        kill(pid, SIGCONT)
+        silence.reset()
+        frozenApps.remove(pid)
+        layoutChanged?()
+        scheduleRefresh()
+    }
+    private func noteFrozenApps() {
+        let frozen = silence.frozen(silent: bridge.unresponsivePIDs, now: Date().timeIntervalSinceReferenceDate)
+        guard frozen != frozenApps else { return }
+        record("frozen", ["apps": frozen.compactMap { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier }])
+        frozenApps = frozen
+        layoutChanged?()
+    }
     /// Managed windows kept in the layout although this pass did not list them.
     var absentWindows: Set<String> = []
     /// The temporary display staircase and the pointer routing that keeps crossings on the desk.
@@ -363,7 +382,10 @@ final class KolomController: ObservableObject {
     func refresh(force: Bool = false) {
         // While asleep, locked or switched away, Accessibility and even the
         // permission check can fail transiently; do not treat that as revocation.
-        if enabled && suspension == .sessionInactive { return }
+        if enabled && suspension == .sessionInactive {
+            silence.reset()
+            return
+        }
         guard enabled, bridge.trusted else {
             if enabled {
                 pauseReason = "Accessibility access was removed"
@@ -394,6 +416,7 @@ final class KolomController: ObservableObject {
         }
         // An app that answers again missed the moves skipped while it was busy.
         let recovered = wasUnresponsive.subtracting(bridge.unresponsivePIDs)
+        noteFrozenApps()
         // A window is closed when the WindowServer no longer has it. Accessibility alone
         // reported every window closed as the screen locked (2026-11-09 15:28), which
         // dropped them all and lost cmux's home display across a KVM switch.

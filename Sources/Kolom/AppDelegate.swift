@@ -22,6 +22,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     let hotkeys = Hotkeys()
     let stripInput = StripInput()
     var resizePanels: [String: NSPanel] = [:]
+    var frozenPanels: [String: NSPanel] = [:]
     var palette: NSPanel?
     var askPanel: NSPanel?
     var askModel: AskModel?

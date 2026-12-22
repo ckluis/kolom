@@ -44,6 +44,32 @@ public struct AbsenceTracker {
     }
 }
 
+/// Apps that have not answered for a while. macOS pauses apps when memory runs out
+/// (2026-12-22: cmux and Safari); their windows cannot be moved, and their columns look
+/// empty. A short wait is ordinary and is not reported.
+public struct SilenceTracker {
+    public static let patience: Double = 10
+    private var since: [Int32: Double] = [:]
+    public init() {}
+    public mutating func frozen(silent: Set<Int32>, now: Double) -> Set<Int32> {
+        since = since.filter { silent.contains($0.key) }
+        for pid in silent where since[pid] == nil { since[pid] = now }
+        return Set(since.filter { now - $0.value >= Self.patience }.keys)
+    }
+    /// Time asleep or locked says nothing about an app.
+    public mutating func reset() { since = [:] }
+}
+
+/// The middle of the part of a window's place that is in view, if a card fits there.
+public func frozenCardFrame(_ window: CGRect, viewport: CGRect) -> CGRect? {
+    let shown = window.intersection(viewport)
+    let size = CGSize(width: 320, height: 176)
+    guard !shown.isNull, shown.width >= size.width, shown.height >= size.height else { return nil }
+    return CGRect(
+        x: (shown.midX - size.width / 2).rounded(), y: (shown.midY - size.height / 2).rounded(), width: size.width,
+        height: size.height)
+}
+
 /// Windows from the saved layout keep their place while Kolom starts. The first
 /// passes can miss windows (apps slow to answer a new process, often right after
 /// an update), and a window found later would otherwise join the end of the strip.
