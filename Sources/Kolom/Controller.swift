@@ -128,10 +128,13 @@ final class KolomController: ObservableObject {
         bridge.onWriteDelivered = { [weak self] id, frame in
             self?.geometryFeedback.delivered(id, frame: frame, time: Date().timeIntervalSinceReferenceDate)
         }
-        nativeMouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) {
+        nativeMouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp]) {
             [weak self] event in
             guard let self, self.enabled else { return }
-            if event.type == .leftMouseDown {
+            if event.type == .leftMouseDragged {
+                // It is the user's now: do not hold it to a size it was still being given.
+                if let window = self.nativeGesture.window { self.bridge.letGo(window) }
+            } else if event.type == .leftMouseDown {
                 // Where the press was, not where the pointer is by now. Global events
                 // carry screen coordinates.
                 let top = NSScreen.screens.first?.frame.maxY ?? 0
@@ -478,7 +481,8 @@ final class KolomController: ObservableObject {
                 guard let previous = expected[w.id], let display = displayForWindow(w.id) else { continue }
                 // Its newest frame is still on the way, so this reading is from before; or a
                 // click came while the app was still taking it. A real drag shows later too.
-                if bridge.isMoving(w.id)
+                // A size it is still animating to is not one it chose, either.
+                if bridge.isMoving(w.id) || (gestureWindow != w.id && bridge.isUnfinished(w.id))
                     || (gestureWindow == w.id
                         && geometryFeedback.isSettling(w.id, time: Date().timeIntervalSinceReferenceDate))
                 {

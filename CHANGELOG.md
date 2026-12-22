@@ -3,6 +3,12 @@
 - **Move and stack windows from the keyboard.** ⌃⌥⇧← and ⌃⌥⇧→ trade places with the next column, or take a window out of its stack on that side. ⌃⌥⇧↑ and ⌃⌥⇧↓ move it within its stack; a window on its own is stacked with the column beside it. In a grid, windows trade places and the grid keeps its shape.
 - **Choose your own shortcuts.** Click any key in the guide, under **Moves**, and press the new one, or ⌫ to switch it off. Kolom says when a key is already used by Kolom, macOS or another app. The rail, menus and commands show your keys.
 
+## 0.2.34 — 2026-12-21
+
+- **Safari windows end at the right size.** Safari animates a resize, and any move stops it partway. Scrolling the strip right after a resize could leave a window up to 185 points off in a simulation, and nothing asked again. Kolom now watches a resized window until it is still, then asks for whatever is missing. A slow app is no longer cut off after 0.8 seconds. The same goes for putting windows back on pause and quit.
+- **Claude and cmux keep their column's width when it runs off the screen.** They limit a window to the room it has, so a column partly out of view could be 72 points too narrow or 18 too wide. Kolom now sizes such a window on screen, then puts it in its place.
+- Dragging a window while Kolom is still sizing it hands it to you at once.
+
 ## 0.2.33 — 2026-12-21
 
 - **Fixed a crash in the Disk Map after removing a folder.** If something inside the removed folder was selected, the side panel could read a folder that was already gone. Removing a folder now also clears anything inside it from the selection and from Back and Forward.
