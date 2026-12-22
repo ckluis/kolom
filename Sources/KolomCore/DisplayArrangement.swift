@@ -280,7 +280,8 @@ public final class DisplayArrangement {
         saved[ids] = desk
         guard !current.keys.contains(where: mirrored) else {
             // Not taken apart, but not left with a display the pointer cannot reach either.
-            if !displaysAreReachable(current) { _ = write(desk, lasting) }
+            // For now only: a lasting change would keep the mirroring too, which may be temporary.
+            if !displaysAreReachable(current) { _ = write(desk, .forAppOnly) }
             applied = read()
             status = "native"
             return applied != current
@@ -320,6 +321,12 @@ public final class DisplayArrangement {
         if current != applied, !displaysAreReachable(current) {
             desk = deskFor(current, primary: primary())
             _ = write(desk, lasting)
+            return true
+        }
+        // Put right for now only, while displays were mirrored.
+        if committed, !desk.isEmpty, current == applied, current == desk {
+            _ = write(desk, lasting)
+            committed = false
             return true
         }
         // Never undo a newer arrangement made after the last reconciliation.

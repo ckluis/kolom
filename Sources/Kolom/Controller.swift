@@ -489,14 +489,20 @@ final class KolomController: ObservableObject {
                 if offStrip.contains(w.id) {
                     // Out of view, nobody drags it, but macOS can bring it back into view (its
                     // app was shown again, a display changed). Put away once more, then left.
-                    if !bridge.isMoving(w.id), !bridge.isUnfinished(w.id),
-                        geometryFeedback.decision(
-                            w.id, actual: w.frame, time: Date().timeIntervalSinceReferenceDate, userGesture: false)
-                            == .retry
-                    {
+                    guard !bridge.isMoving(w.id), !bridge.isUnfinished(w.id) else { continue }
+                    let astray = displays.contains {
+                        let shown = $0.fullFrame.intersection(w.frame)
+                        return $0.id != display.id && !shown.isNull && shown.width > 12 && shown.height > 12
+                    }
+                    let decision = geometryFeedback.decision(
+                        w.id, actual: w.frame, time: Date().timeIntervalSinceReferenceDate, userGesture: false,
+                        astray: astray)
+                    if decision == .retry {
+                        if astray { recordGeometryObservation(w, requested: previous, decision: decision) }
                         expected.removeValue(forKey: w.id)
                         changed = true
                     }
+                    if astray, decision == .retry || decision == .settling { geometryUndecided = true }
                     continue
                 }
                 // Its newest frame is still on the way, so this reading is from before; or a
@@ -514,8 +520,10 @@ final class KolomController: ObservableObject {
                 if gestureWindow != w.id {
                     // AX success does not mean the app has finished adopting its size.
                     // Retry once after settling; never turn app constraints into a drag.
+                    let room = viewport(display)
                     let decision = geometryFeedback.decision(
-                        w.id, actual: w.frame, time: Date().timeIntervalSinceReferenceDate, userGesture: false)
+                        w.id, actual: w.frame, time: Date().timeIntervalSinceReferenceDate, userGesture: false,
+                        astray: w.frame.width > room.width + 4 || w.frame.height > room.height + 4)
                     recordGeometryObservation(w, requested: previous, decision: decision)
                     if decision == .settling || decision == .retry { geometryUndecided = true }
                     switch decision {

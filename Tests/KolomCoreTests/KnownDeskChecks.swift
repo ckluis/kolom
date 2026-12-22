@@ -77,5 +77,10 @@ func knownDeskChecks() throws {
     current = [4: at(0, 0), 7: at(-3008, 1692)]
     desks = arrangement("six")
     XCTAssertTrue(desks.reconcile() && displaysAreReachable(current) && !desks.isolated)
+    // A lasting change now would make a temporary mirroring last as well.
+    XCTAssertEqual(scopes.last, .forAppOnly)
+    _ = desks.reconcile()
+    XCTAssertTrue(desks.restore())
+    XCTAssertEqual(scopes.last, .permanently)
     print("PASS: the pointer can always cross between displays, whatever arrangement macOS brings back")
 }
