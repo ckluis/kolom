@@ -1,6 +1,9 @@
 ## 0.2.36 — 2026-12-22
 
 - **Hiding and showing an app leaves the strip as it was.** A window scrolled out of view could come back over the others when its app was shown again (⌘H, then a click in the Dock), and stay there. Kolom now puts it back out of view.
+- **What you are looking at stays put** when a column to its left closes, is hidden or comes back. It used to slide sideways by that column's width.
+- When the window in use closes, its neighbour takes over as the one in use, where new windows open beside it. It used to be the first window of the strip.
+- Update Now and `install.sh --quit-running` build first and quit Kolom after, so a build that fails leaves Kolom running.
 - A hidden app no longer leaves an empty column behind when its window was scrolled out of view.
 
 ## 0.2.35 — 2026-12-21

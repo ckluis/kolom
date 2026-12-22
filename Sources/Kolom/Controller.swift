@@ -657,6 +657,8 @@ final class KolomController: ObservableObject {
                         detail: "back in its place after \(Int(Date().timeIntervalSince(entry.time))) s away")
                 }
             }
+            // The widths of a forced pass are being set anew, with their own place to scroll to.
+            if !force { space.holdView(from: before) }
             if !force, let opened = ids.last(where: { !previouslyAssigned.contains($0) && !returnedHere.contains($0) }) {
                 space.reveal(opened, viewportWidth: viewport(d).width)
                 newlyRevealed = opened

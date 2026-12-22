@@ -52,7 +52,7 @@ final class WorkspaceTests {
         w.reconcile(["a", "b", "new"], defaultWidth: 500)
         XCTAssertEqual(w.columns[0].tiles.map(\.id), ["a", "b"])
         XCTAssertEqual(w.windowIDs, ["a", "b", "new"])
-        XCTAssertEqual(w.focus, "a")
+        XCTAssertEqual(w.focus, "b")  // the neighbour of the one that closed
     }
     func testWeightedResizeAndNegativeDisplayCoordinates() {
         var w = Workspace(columns: [Column(tiles: [Tile("a"), Tile("b")])])

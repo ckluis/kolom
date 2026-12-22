@@ -70,6 +70,7 @@ public struct Workspace: Codable, Equatable {
     /// at the end of the strip (see `openingIndex`).
     public mutating func reconcile(_ ids: [String], defaultWidth: Double, viewportWidth: Double? = nil) {
         let valid = Set(ids)
+        let order = windowIDs
         for i in columns.indices { columns[i].tiles.removeAll { !valid.contains($0.id) } }
         columns.removeAll { $0.tiles.isEmpty }
         var known = Set(windowIDs)
@@ -78,7 +79,25 @@ public struct Workspace: Codable, Equatable {
             columns.insert(Column(width: defaultWidth, tiles: [Tile(id)]), at: next)
             next += 1
         }
-        if focus == nil || !valid.contains(focus!) { focus = windowIDs.first }
+        if focus == nil || !valid.contains(focus!) {
+            // The window in use has gone: the one that took its place, else the one before it.
+            let place = focus.flatMap(order.firstIndex) ?? 0
+            focus = order.dropFirst(place).first(where: valid.contains) ?? order.prefix(place).last(where: valid.contains)
+                ?? windowIDs.first
+        }
+    }
+    /// Columns that came or went to the left of the view do not move what is in view.
+    public mutating func holdView(from before: Workspace, gap: Double = 16) {
+        guard !before.columns.isEmpty else { return }
+        func starts(_ columns: [Column]) -> [Double] { columns.reduce(into: [0]) { $0.append($0.last! + $1.width + gap) } }
+        let old = starts(before.columns), new = starts(columns), after = columns
+        // The first column in view, or the end of the strip when only the desktop is.
+        let first = before.columns.indices.first { old[$0 + 1] - gap > before.offset } ?? before.columns.count
+        // If it went, what followed it takes its place.
+        let next = before.columns[first...].lazy.compactMap { column in
+            after.firstIndex { $0.id == column.id }
+        }.first ?? after.count
+        offset = before.offset + new[next] - old[first]
     }
     @discardableResult public mutating func remove(_ id: String) -> Tile? {
         guard let c = columnIndex(id), let t = columns[c].tiles.firstIndex(where: { $0.id == id }) else { return nil }
