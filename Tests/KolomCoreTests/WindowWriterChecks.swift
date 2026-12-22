@@ -227,6 +227,33 @@ func animatedResizeChecks() throws {
             XCTAssertTrue(abs(ended.minX - last.minX) <= 1 && abs(ended.minY - last.minY) <= 1)
         }
     }
+    // Apps that limit a size to the room the window has: Claude to the screen's right edge,
+    // cmux so that 24 points stay in view on the left. Measured on 0.2.34.
+    func limited(_ size: CGSize, at origin: CGPoint) -> CGSize {
+        CGSize(width: origin.x < 0 ? max(size.width, 24 - origin.x) : min(size.width, 1920 - origin.x), height: size.height)
+    }
+    for (from, to) in [
+        (CGRect(x: 797, y: 46, width: 1107, height: 1018), CGRect(x: 607, y: 46, width: 1385, height: 1018)),
+        (CGRect(x: 16, y: 46, width: 1840, height: 960), CGRect(x: -832, y: 46, width: 838, height: 1018)),
+    ] {
+        let app = AnimatingApp(from, duration: 0.01)
+        let writer = WindowWriter<String>(
+            send: { _, step in
+                if case .size(let size) = step { app.take(.size(limited(size, at: app.frame.origin))) } else { app.take(step) }
+                return .done
+            }, read: { _ in app.frame }, report: { _, _, _ in })
+        writer.move("s", app: 1, target: "s", from: from, to: to, resize: true, screens: screens)
+        let end = Date().addingTimeInterval(6)
+        while writer.isUnfinished("s"), Date() < end { Thread.sleep(forTimeInterval: 0.01) }
+        Thread.sleep(forTimeInterval: 0.05)
+        XCTAssertEqual(app.frame, to)
+    }
+    let two = [CGRect(x: 0, y: 0, width: 1920, height: 1080), CGRect(x: 1920, y: 1080, width: 1600, height: 900)]
+    XCTAssertEqual(placeOnScreen(CGRect(x: 100, y: 46, width: 900, height: 1000), screens: two), nil)
+    XCTAssertEqual(placeOnScreen(CGRect(x: 1700, y: 46, width: 900, height: 1000), screens: two), CGPoint(x: 1020, y: 46))
+    XCTAssertEqual(placeOnScreen(CGRect(x: -899, y: 46, width: 900, height: 1000), screens: two), CGPoint(x: 0, y: 46))
+    XCTAssertEqual(placeOnScreen(CGRect(x: 3519, y: 1100, width: 900, height: 800), screens: two), CGPoint(x: 2620, y: 1100))
+
     // Taken hold of partway: nothing more is asked of it.
     let app = AnimatingApp(start, duration: 0.5)
     let writer = WindowWriter<String>(

@@ -228,6 +228,8 @@ public final class WindowWriter<Target> {
     private struct Settling {
         var last: CGRect?
         var sizes = 0, moves = 0
+        /// Moved wholly onto its screen to be sized there.
+        var broughtIn = false
         let end: Date
     }
     private func settle(_ id: String, _ request: Request) {
@@ -258,10 +260,15 @@ public final class WindowWriter<Target> {
             later(id, request, after: delays.look) { self.look(id, request, state) }
             return
         }
-        // Asked for its size again at first, and once more if it has been moved since: the
-        // screen's edge may have been in the way. An app that keeps its own size is left so.
+        // Asked for its size again at first, and once more from another place: some apps
+        // (Claude, cmux) limit it to what fits between the window and the screen's edge, so a
+        // column partly out of view is sized on screen, then put where it belongs. An app that
+        // keeps its own size is left so.
         let step: Step
-        if !sized, state.sizes == 0 || (state.sizes == 1 && state.moves == 1) {
+        if !sized, state.sizes == 1, !state.broughtIn, let inside = placeOnScreen(target, screens: request.screens) {
+            state.broughtIn = true
+            step = .position(inside)
+        } else if !sized, state.sizes == 0 || (state.sizes == 1 && (state.moves == 1 || state.broughtIn)) {
             state.sizes += 1
             step = .size(target.size)
         } else if !placed, state.moves < 2 {

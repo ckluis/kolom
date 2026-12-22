@@ -1,6 +1,7 @@
 ## 0.2.34 — 2026-12-21
 
 - **Safari windows end at the right size.** Safari animates a resize, and any move stops it partway. Scrolling the strip right after a resize could leave a window up to 185 points off in a simulation, and nothing asked again. Kolom now watches a resized window until it is still, then asks for whatever is missing. A slow app is no longer cut off after 0.8 seconds. The same goes for putting windows back on pause and quit.
+- **Claude and cmux keep their column's width when it runs off the screen.** They limit a window to the room it has, so a column partly out of view could be 72 points too narrow or 18 too wide. Kolom now sizes such a window on screen, then puts it in its place.
 - Dragging a window while Kolom is still sizing it hands it to you at once.
 
 ## 0.2.33 — 2026-12-21
