@@ -1,6 +1,7 @@
 import AppKit
 import ApplicationServices
 import KolomCore
+import SwiftUI
 
 /// `Kolom --smoke-test <folder>`: the built app opens its panels and drives them
 /// the way a person would, then quits on SIGTERM, writing a report and renders to
@@ -151,6 +152,9 @@ final class SmokeTest {
                     return rendered
                 }),
             Step(
+                name: "shortcuts are recorded, refused and switched off", timeout: 5, action: {}, done: { true },
+                check: { self.checkShortcuts() }),
+            Step(
                 name: "resize handle takes clicks on its whole area", timeout: 5,
                 action: {
                     guard let area = NSScreen.screens.first?.visibleFrame else { return }
@@ -189,6 +193,47 @@ final class SmokeTest {
         ]
     }
 
+    /// Presses keys at the guide's recorder. Nothing is saved, and no key reaches another app.
+    private func checkShortcuts() -> String? {
+        let store = ShortcutStore.shared
+        func press(_ code: UInt16, _ characters: String, _ flags: NSEvent.ModifierFlags) {
+            guard let event = NSEvent.keyEvent(
+                with: .keyDown, location: .zero, modifierFlags: flags, timestamp: 0, windowNumber: 0, context: nil,
+                characters: characters, charactersIgnoringModifiers: characters, isARepeat: false, keyCode: code)
+            else { return }
+            store.pressed(event)
+        }
+        store.resetAll()
+        defer {
+            store.stopRecording()
+            store.resetAll()
+        }
+        store.record(.ask, in: nil)
+        press(2, "d", [.option])
+        guard store.recording == .ask, store.problem?.command == .ask, store.text(.ask) == "⌥K" else {
+            return "a key in use was not refused"
+        }
+        press(49, " ", [.control, .option, .shift])
+        guard store.recording == nil, store.text(.ask) == "⌃⌥⇧Space" else { return "a new key was not taken" }
+        store.record(.commands, in: nil)
+        press(51, "\u{7F}", [])
+        guard store.text(.commands).isEmpty, store.recording == nil else { return "a shortcut was not switched off" }
+        store.record(.desktop, in: nil)
+        press(53, "\u{1B}", [])
+        guard store.text(.desktop) == "⌥D" else { return "esc changed a shortcut" }
+        store.record(.arrange, in: nil)
+        press(40, "k", [.command])
+        let actions = GuideActions(
+            requestAccess: {}, checkAccess: {}, start: {}, ask: { _ in }, toggleAgent: {}, record: { _ in },
+            agentEnabled: { false }, close: {})
+        let panel = NSPanel(
+            contentRect: NSRect(x: 0, y: 0, width: 620, height: 1180), styleMask: [.borderless], backing: .buffered,
+            defer: false)
+        panel.contentView = NSHostingView(rootView: GuideView(model: model, actions: actions, section: .moves))
+        defer { panel.close() }
+        panel.isReleasedWhenClosed = false
+        return render(panel, "guide-moves")
+    }
     /// Scrolls made-up strips on every display at 60 frames a second. No window is moved.
     private func scrollStrip(frames: Int) {
         let element = AXUIElementCreateApplication(getpid())

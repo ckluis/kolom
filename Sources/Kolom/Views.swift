@@ -17,6 +17,7 @@ struct WindowGlyph: View {
 struct RailView: View {
     @KolomPreference("kolomTheme") var theme = "Light"
     @ObservedObject var model: KolomController
+    @ObservedObject var keys = ShortcutStore.shared
     let displayID: String
     var body: some View {
         VStack(spacing: 5) {
@@ -39,7 +40,7 @@ struct RailView: View {
                                             let n =
                                                 (model.workspaces[displayID]?.windowIDs.firstIndex(of: tile.id) ?? 0)
                                                 + 1
-                                            Text(n <= 9 ? "⌥\(n)" : "\(n)").font(.system(size: 7)).foregroundColor(
+                                            Text(keys.label(n)).font(.system(size: 7)).foregroundColor(
                                                 .secondary)
                                         }
                                     }
@@ -65,13 +66,13 @@ struct RailView: View {
                     model.navigate(-1)
                 } label: {
                     Image(systemName: "chevron.left").frame(width: 20, height: 24).contentShape(Rectangle())
-                }.help("Previous column · Option Left").accessibilityLabel("Previous column")
+                }.help("Previous column" + keys.suffix(.previousColumn)).accessibilityLabel("Previous column")
                 Button {
                     model.activeDisplay = displayID
                     model.navigate(1)
                 } label: {
                     Image(systemName: "chevron.right").frame(width: 20, height: 24).contentShape(Rectangle())
-                }.help("Next column · Option Right").accessibilityLabel("Next column")
+                }.help("Next column" + keys.suffix(.nextColumn)).accessibilityLabel("Next column")
             }.font(.system(size: 11))
 
         }.buttonStyle(.plain).foregroundColor(theme == "Light" ? green : Color(red: 0.78, green: 0.92, blue: 0.67))
@@ -90,7 +91,7 @@ struct RailView: View {
                 WindowGlyph(window: w, size: stacked ? 23 : 26)
                     .padding(3).background(selected ? green.opacity(0.17) : Color.clear).cornerRadius(7)
                 if !stacked {
-                    Text(index <= 9 ? "⌥\(index)" : "\(index)").font(.system(size: 8)).foregroundColor(.secondary)
+                    Text(keys.label(index)).font(.system(size: 8)).foregroundColor(.secondary)
                 }
             }.frame(width: stacked ? 30 : 40, height: stacked ? 40 : 47)
                 .contentShape(Rectangle())
@@ -99,7 +100,7 @@ struct RailView: View {
                     model.focus(id)
                 }
                 .help(
-                    "\(w.appName) · \(w.title)\n\(index<=9 ? "Option \(index) to focus. ":"")Option M for Kolom commands. Drag onto an icon to stack; top/bottom edge to reorder."
+                    "\(w.appName) · \(w.title)\n\(keys.shortcuts.text(window: index).isEmpty ? "" : "\(keys.shortcuts.text(window: index)) to focus. ")Drag onto an icon to stack; top/bottom edge to reorder."
                 )
                 .accessibilityElement(children: .ignore)
                 .accessibilityLabel("\(w.appName), \(w.title), window \(index)")
@@ -140,8 +141,8 @@ struct RailView: View {
                             }
                         }
                         Divider()
-                        Button("Narrower · ⌃⌥←") { model.resizeColumn(id, .narrower) }
-                        Button("Wider · ⌃⌥→") { model.resizeColumn(id, .wider) }
+                        Button("Narrower" + keys.suffix(.narrower)) { model.resizeColumn(id, .narrower) }
+                        Button("Wider" + keys.suffix(.wider)) { model.resizeColumn(id, .wider) }
                     }
                     Menu("Move to display") {
                         ForEach(model.displays) { display in
@@ -183,6 +184,7 @@ struct RailDrop: DropDelegate {
 struct CommandsView: View {
     @KolomPreference("kolomTheme") var theme = "Light"
     @ObservedObject var model: KolomController
+    @ObservedObject var keys = ShortcutStore.shared
     let displayID: String
     var focused: String? { model.workspaces[displayID]?.focus }
     var body: some View {
@@ -194,7 +196,7 @@ struct CommandsView: View {
                     model.toggleCommands(displayID)
                 } label: {
                     Image(systemName: "sidebar.left").padding(6).contentShape(Rectangle())
-                }.buttonStyle(.plain).help("Collapse · Option M")
+                }.buttonStyle(.plain).help("Collapse" + keys.suffix(.commands))
             }.padding(16)
             Divider()
             ScrollView {
@@ -208,22 +210,26 @@ struct CommandsView: View {
                             }
                         }.padding(.bottom, 14)
                         caption("NAVIGATION")
-                        command("Previous column", "⌥←") {
+                        command("Previous column", keys.text(.previousColumn)) {
                             model.activeDisplay = displayID
                             model.navigate(-1)
                         }
-                        command("Next column", "⌥→") {
+                        command("Next column", keys.text(.nextColumn)) {
                             model.activeDisplay = displayID
                             model.navigate(1)
                         }
-                        command("Move window…", "⌃⌥K") {
+                        command("Move window…", keys.text(.arrange)) {
                             model.activeDisplay = displayID
                             model.showPalette?()
                         }
                         caption("ARRANGE")
+                        command("Move left", keys.text(.carryLeft)) { model.carry(id, .left) }
+                        command("Move right", keys.text(.carryRight)) { model.carry(id, .right) }
+                        command("Move up, or stack", keys.text(.carryUp)) { model.carry(id, .up) }
+                        command("Move down, or stack", keys.text(.carryDown)) { model.carry(id, .down) }
                         command("Separate from stack", "") { model.unstack(id) }
-                        command("Narrower column", "⌃⌥←") { model.resizeColumn(id, .narrower) }
-                        command("Wider column", "⌃⌥→") { model.resizeColumn(id, .wider) }
+                        command("Narrower column", keys.text(.narrower)) { model.resizeColumn(id, .narrower) }
+                        command("Wider column", keys.text(.wider)) { model.resizeColumn(id, .wider) }
                         Text("Shared column width").font(.system(size: 11)).padding(.top, 8)
                         Slider(
                             value: Binding(

@@ -9,6 +9,8 @@ struct GuideActions {
     var start: () -> Void
     var ask: (String) -> Void
     var toggleAgent: () -> Void
+    /// Waits for a key press for this command.
+    var record: (ShortcutCommand) -> Void
     var agentEnabled: () -> Bool
     var close: () -> Void
 }
@@ -31,6 +33,7 @@ struct GuideView: View {
         }
     }
     @ObservedObject var model: KolomController
+    @ObservedObject var shortcuts = ShortcutStore.shared
     let actions: GuideActions
     @KolomPreference("kolomTheme") private var theme = "Light"
     @KolomState var section: Section = .start
@@ -119,7 +122,7 @@ struct GuideView: View {
                 Button("Start") { actions.start() }.buttonStyle(GuideButton(prominent: true)).disabled(!model.permissionGranted)
             }
         }
-        step(3, "Ask for what you want · ⌥K", done: false,
+        step(3, "Ask for what you want" + shortcuts.suffix(.ask), done: false,
             detail: AskInterpreter.unavailableReason
                 ?? "Type “3×2 terminals” or “focus Safari”. Apple's on-device model understands it.") {
             if AskInterpreter.unavailableReason == nil {
@@ -128,14 +131,14 @@ struct GuideView: View {
             Button("More examples") { section = .ask }.buttonStyle(GuideButton())
         }
         step(4, "Learn the moves", done: false,
-            detail: "Swipe two fingers sideways to scroll. ⌥← ⌥→ step between columns. ⌥D shows the desktop.") {
+            detail: "Swipe two fingers sideways to scroll. Every move has a key too, and you can change it.") {
             Button("All shortcuts") { section = .moves }.buttonStyle(GuideButton())
         }
         note("Reopen this guide with the ? above the readings in any rail, or from the menu bar icon.")
     }
 
     @ViewBuilder var ask: some View {
-        title("Ask Kolom · ⌥K", "Say what you want in plain words. Apple's on-device model turns it into one Kolom action. Nothing leaves this Mac; no account or subscription.")
+        title("Ask Kolom" + shortcuts.suffix(.ask), "Say what you want in plain words. Apple's on-device model turns it into one Kolom action. Nothing leaves this Mac; no account or subscription.")
         if let reason = AskInterpreter.unavailableReason {
             card("Not available on this Mac", symbol: "exclamationmark.triangle") {
                 Text(reason)
@@ -163,21 +166,22 @@ struct GuideView: View {
         keys([
             ("Two-finger swipe", "scroll the strip under the pointer"),
             ("⌥ or ⇧ + wheel", "scroll with a mouse"),
-            ("⌥← / ⌥→", "previous / next column"),
-            ("⌥1 … ⌥9", "focus a window"),
-            ("⌥D", "the desktop (or scroll past the end)"),
-            ("⌥K", "Ask Kolom"),
         ])
+        keyRows([.previousColumn, .nextColumn, .focusWindow, .desktop, .ask])
         subheading("Arrange")
         keys([
             ("Drag an icon onto another", "stack them in one column (up to three); drop on the top or bottom edge to place before or after"),
             ("Drag an icon to another rail", "move the window to that display"),
-            ("⌃⌥← / ⌃⌥→", "narrower / wider: sizes that fill the screen together, and the width you dragged"),
             ("Drag a column edge", "change its width; drag a divider for heights"),
             ("Right-click a rail icon", "widths, Separate, Leave unmanaged, Close"),
-            ("⌃⌥K", "arrange the focused window"),
-            ("⌥M", "Kolom commands"),
         ])
+        keyRows([.narrower, .wider, .carryLeft, .carryRight, .carryUp, .carryDown, .arrange, .commands])
+        HStack {
+            note("Click a key to change it: press the new one, ⌫ to switch it off, or esc to keep it.")
+            if !shortcuts.shortcuts.isAllStandard {
+                Button("Standard keys") { shortcuts.resetAll() }.buttonStyle(GuideButton())
+            }
+        }
         note("A new window opens beside the column you are using, or beside the one you are looking at if you swiped away. At the desktop it joins the end of the strip.")
         note("The readings at the bottom of each rail are CPU, memory and network; click them for Performance.")
     }
@@ -332,6 +336,17 @@ struct GuideView: View {
         }
         .clipShape(RoundedRectangle(cornerRadius: 12))
     }
+    /// The shortcuts, each changed where it is listed.
+    func keyRows(_ commands: [ShortcutCommand]) -> some View {
+        VStack(spacing: 0) {
+            ForEach(Array(commands.enumerated()), id: \.offset) { index, command in
+                ShortcutRow(store: shortcuts, command: command, record: actions.record)
+                    .background(index % 2 == 0 ? Color.primary.opacity(0.035) : .clear)
+            }
+        }
+        .clipShape(RoundedRectangle(cornerRadius: 12))
+        .onDisappear { shortcuts.stopRecording() }
+    }
     func note(_ text: String) -> some View {
         Text(text).font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
     }
@@ -346,6 +361,57 @@ struct GuideView: View {
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
+    }
+}
+
+struct ShortcutRow: View {
+    @ObservedObject var store: ShortcutStore
+    let command: ShortcutCommand
+    let record: (ShortcutCommand) -> Void
+    private var isRecording: Bool { store.recording == command }
+    private var text: String {
+        if isRecording { return command == .focusWindow ? "Press keys + 1–9" : "Press the keys" }
+        let text = store.text(command)
+        return text.isEmpty ? "Off" : text
+    }
+    /// Why a press was refused, or that another app has the key.
+    private var trouble: String? {
+        if let problem = store.problem, problem.command == command { return problem.text }
+        return store.unavailable.contains(command) ? "Another app already uses this key." : nil
+    }
+    var body: some View {
+        HStack(alignment: .firstTextBaseline, spacing: 16) {
+            Button {
+                if isRecording { store.stopRecording() } else { record(command) }
+            } label: {
+                Text(text).font(.system(size: 13, weight: .semibold))
+                    .foregroundColor(isRecording ? .accentColor : store.text(command).isEmpty ? .secondary : .primary)
+                    .padding(.horizontal, 8).padding(.vertical, 3)
+                    .background(
+                        RoundedRectangle(cornerRadius: 6).strokeBorder(
+                            isRecording ? Color.accentColor : Color.primary.opacity(0.18), lineWidth: isRecording ? 2 : 1))
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain).help("Change this shortcut").frame(width: 170, alignment: .leading)
+            .accessibilityLabel("Shortcut for \(command.shortName): \(text). Change")
+            VStack(alignment: .leading, spacing: 3) {
+                Text(command.title).foregroundStyle(.secondary)
+                if let trouble { Text(trouble).foregroundColor(.orange) }
+            }
+            .font(.system(size: 13)).fixedSize(horizontal: false, vertical: true)
+            .frame(maxWidth: .infinity, alignment: .leading)
+            if !store.shortcuts.isStandard(command) {
+                Button {
+                    store.reset(command)
+                } label: {
+                    Image(systemName: "arrow.uturn.backward").font(.system(size: 11)).padding(3).contentShape(Rectangle())
+                }
+                .buttonStyle(.plain).foregroundStyle(.secondary)
+                .help("Back to \(command == .focusWindow ? command.standard.modifiers.symbols + "1 … 9" : command.standard.text)")
+                .accessibilityLabel("Standard shortcut for \(command.shortName)")
+            }
+        }
+        .padding(.vertical, 7).padding(.horizontal, 14)
     }
 }
 

@@ -45,23 +45,19 @@ extension AppDelegate {
             recoveryHelper = nil
         }
         if model.managing && !registered {
-            hotkeys.register()
             stripInput.start()
             registered = true
-            if !hotkeys.failures.isEmpty {
-                model.status =
-                    "Shortcut unavailable: " + hotkeys.failures.joined(separator: ", ") + ". Use the rail or menu bar."
-            }
+            syncHotkeys()
         }
         // Paused or suspended (asleep, locked, switched away): no rails, shortcuts or gestures.
         if !model.managing {
             palette?.orderOut(nil)
             palette = nil
-            hotkeys.unregister()
             stripInput.stop()
             resizePanels.values.forEach { $0.close() }
             resizePanels = [:]
             registered = false
+            syncHotkeys()
             railPanels.values.forEach { $0.close() }
             railPanels = [:]
             commandPanels.values.forEach { $0.close() }
@@ -69,6 +65,20 @@ extension AppDelegate {
             return
         }
         syncStripPanels()
+    }
+    /// On while windows are managed, off while the guide waits for a new key.
+    func syncHotkeys() {
+        let store = ShortcutStore.shared
+        guard registered, store.recording == nil else {
+            hotkeys.unregister()
+            return
+        }
+        hotkeys.register(store.shortcuts)
+        if store.unavailable != hotkeys.failures { store.unavailable = hotkeys.failures }
+        if !hotkeys.failures.isEmpty {
+            let names = ShortcutCommand.allCases.filter(hotkeys.failures.contains).map(store.text)
+            model.status = "Another app uses \(names.joined(separator: ", ")). Choose other keys in the guide, under Moves."
+        }
     }
     /// The rails, their command shelves and the resize handles, for the strips as they are.
     func syncStripPanels() {
@@ -229,6 +239,7 @@ extension AppDelegate {
                 },
                 ask: { [weak self] text in self?.showAsk(text) },
                 toggleAgent: { [weak self] in self?.toggleAgentControl() },
+                record: { [weak self] command in ShortcutStore.shared.record(command, in: self?.guidePanel) },
                 agentEnabled: { [weak self] in self?.agent?.enabled == true },
                 close: panel.dismiss!)
             panel.contentView = NSHostingView(rootView: GuideView(model: model, actions: actions))

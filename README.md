@@ -102,6 +102,8 @@ Screens are numbered left to right as they stand on your desk; the bar shows the
 | ⌥D | scroll to the desktop |
 | ⌥K | Ask Kolom |
 | ⌃⌥← / ⌃⌥→ | narrower / wider column: a third, half, two thirds, the whole screen, and the width you dragged |
+| ⌃⌥⇧← / ⌃⌥⇧→ | move the window along the strip, or out of its stack |
+| ⌃⌥⇧↑ / ⌃⌥⇧↓ | move it up or down its stack; on its own, stack it with the column beside it |
 | ⌃⌥K | move the focused window: before, after, above, below, another display |
 | ⌥M | Kolom commands |
 
@@ -144,8 +146,7 @@ See [SECURITY.md](SECURITY.md) to report a vulnerability.
 Kolom is alpha software. It runs daily on a three-monitor desk, and 25 groups of core checks cover layout, stacks, grids, displays, recovery, the staircase and Ask Kolom's checks. Sleep and wake, DisplayLink docks and broad app compatibility still need more live testing. [docs/SPEC.md](docs/SPEC.md) lists what is built and what is partial.
 
 **Known limits:**
-- The global ⌥ shortcuts take over the characters those keys would type (⌥K no longer types "˚"; on a German layout, ⌥5–⌥9 type `[ ] | { }`).
-- Shortcuts are not configurable yet.
+- The global ⌥ shortcuts take over the characters those keys would type (⌥K no longer types "˚"; on a German layout, ⌥5–⌥9 type `[ ] | { }`). Change or switch off any of them in the guide, under **Moves**.
 - A window can't span two displays.
 
 Found a bug? [Open an issue](https://github.com/ckluis/kolom/issues/new?template=bug_report.yml) and include the output of `python3 -I scripts/live-check.py`.

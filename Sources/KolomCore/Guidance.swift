@@ -169,6 +169,9 @@ public enum KolomGuidance {
                 "Option+Left/Right": "Navigate columns", "Option+1…9": "Focus window", "Option+D": "Show desktop",
                 "Option+M": "Toggle Kolom commands", "Control+Option+K": "Arrange focused window",
                 "Control+Option+Left/Right": "Narrower / wider column",
+                "Control+Option+Shift+Left/Right": "Move window along the strip or out of its stack",
+                "Control+Option+Shift+Up/Down": "Move window within a stack, or stack it",
+                "note": "Standard keys; the user can change or switch off each one in the guide.",
                 "Option+K": "Ask Kolom (typed requests, on-device model)",
             ]
             result["limits"] = [

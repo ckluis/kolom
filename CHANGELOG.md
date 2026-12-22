@@ -1,3 +1,8 @@
+## 0.2.35 — 2026-12-21
+
+- **Move and stack windows from the keyboard.** ⌃⌥⇧← and ⌃⌥⇧→ trade places with the next column, or take a window out of its stack on that side. ⌃⌥⇧↑ and ⌃⌥⇧↓ move it within its stack; a window on its own is stacked with the column beside it. In a grid, windows trade places and the grid keeps its shape.
+- **Choose your own shortcuts.** Click any key in the guide, under **Moves**, and press the new one, or ⌫ to switch it off. Kolom says when a key is already used by Kolom, macOS or another app. The rail, menus and commands show your keys.
+
 ## 0.2.33 — 2026-12-21
 
 - **Fixed a crash in the Disk Map after removing a folder.** If something inside the removed folder was selected, the side panel could read a folder that was already gone. Removing a folder now also clears anything inside it from the selection and from Back and Forward.

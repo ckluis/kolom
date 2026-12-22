@@ -80,7 +80,7 @@ Kolom starts managing windows as soon as it is allowed.
   ⌥← / ⌥→   previous / next column      ⌥1…⌥9   focus a window
   ⌥D        scroll to the desktop        ⌃⌥K     move the focused window
   ⌥M        Kolom commands               ⌥K      Ask Kolom (\"3×2 terminals on screen 2\")
-  ⌃⌥← / ⌃⌥→ narrower / wider column
+  ⌃⌥← / ⌃⌥→ narrower / wider column      ⌃⌥⇧ + arrows  move or stack the window
   ?  in each rail opens the built-in guide
 "
 if (( OPEN )); then open "$DEST/Kolom.app"; fi

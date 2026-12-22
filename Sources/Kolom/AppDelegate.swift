@@ -65,7 +65,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             self?.refreshStatusIcon()
         }
         if !SmokeMode.active { model.updates.start() }
-        hotkeys.action = { [weak self] id in
+        hotkeys.action = { [weak self] command, number in
             guard let self, self.model.acting, !self.model.agentBusy, self.palette == nil else { return }
             // The display under the pointer is the target for ordinal shortcuts.
             let mouse = NSEvent.mouseLocation
@@ -74,21 +74,29 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             if let d = self.model.displays.first(where: { $0.frame.contains(point) }) {
                 self.model.activeDisplay = d.id
             }
-            switch id {
-            case 1: self.model.navigate(-1)
-            case 2: self.model.navigate(1)
-            case 3: self.model.toggleCommands()
-            case 4: self.openPalette()
-            case 5: self.model.showDesktop()
-            case 6: self.openAsk()
-            case 7, 8:
+            func inUse(_ work: (String) -> Void) {
                 // The window in use, wherever the pointer is.
-                if let window = self.model.commandWindow {
-                    self.model.resizeColumn(window, id == 7 ? .narrower : .wider)
-                }
-            case 10...18: self.model.focusOrdinal(Int(id - 10))
-            default: break
+                if let window = self.model.commandWindow { work(window) }
             }
+            switch command {
+            case .previousColumn: self.model.navigate(-1)
+            case .nextColumn: self.model.navigate(1)
+            case .commands: self.model.toggleCommands()
+            case .arrange: self.openPalette()
+            case .desktop: self.model.showDesktop()
+            case .ask: self.openAsk()
+            case .narrower: inUse { self.model.resizeColumn($0, .narrower) }
+            case .wider: inUse { self.model.resizeColumn($0, .wider) }
+            case .carryLeft: inUse { self.model.carry($0, .left) }
+            case .carryRight: inUse { self.model.carry($0, .right) }
+            case .carryUp: inUse { self.model.carry($0, .up) }
+            case .carryDown: inUse { self.model.carry($0, .down) }
+            case .focusWindow: if let number { self.model.focusOrdinal(number - 1) }
+            }
+        }
+        ShortcutStore.shared.changed = { [weak self] in
+            self?.syncHotkeys()
+            self?.installMenu()
         }
         stripInput.consume = { [weak self] point, dx, dy in
             guard let self, self.model.acting, !self.model.interacting, !self.model.agentBusy,
@@ -109,7 +117,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
         stripInput.onUnavailable = { [weak model] in
             model?.status =
-                "Gesture capture is unavailable. Use rail arrows or Option Left/Right; check Kolom’s window-control permission."
+                "Gesture capture is unavailable. Use the rail arrows or the column shortcuts; check Kolom’s window-control permission."
         }
         statusItem = NSStatusBar.system.statusItem(withLength: NSStatusItem.squareLength)
         refreshStatusIcon()
