@@ -55,24 +55,24 @@ extension AppDelegate {
         let windowMenuItem = NSMenuItem(title: "Window", action: nil, keyEquivalent: "")
         let windowMenu = NSMenu(title: "Window")
         windowMenuItem.submenu = windowMenu
-        for (title, key, selector) in [
-            ("Previous Column", "\u{F702}", #selector(previousColumn)),
-            ("Next Column", "\u{F703}", #selector(nextColumn)), ("Show Desktop", "d", #selector(showDesktop)),
-            ("Toggle Kolom Commands", "m", #selector(toggleCommands)),
-            ("Ask Kolom…", "k", #selector(openAsk)),
-        ] {
-            let item = NSMenuItem(title: title, action: selector, keyEquivalent: key)
+        let store = ShortcutStore.shared
+        func windowItem(_ title: String, _ selector: Selector, _ combo: KeyCombo?) -> NSMenuItem {
+            let item = NSMenuItem(title: title, action: selector, keyEquivalent: combo?.menuKey ?? "")
             item.target = self
-            item.keyEquivalentModifierMask = .option
+            if let combo { item.keyEquivalentModifierMask = combo.modifiers.eventFlags }
             windowMenu.addItem(item)
+            return item
+        }
+        for (title, command, selector) in [
+            ("Previous Column", ShortcutCommand.previousColumn, #selector(previousColumn)),
+            ("Next Column", .nextColumn, #selector(nextColumn)), ("Show Desktop", .desktop, #selector(showDesktop)),
+            ("Toggle Kolom Commands", .commands, #selector(toggleCommands)), ("Ask Kolom…", .ask, #selector(openAsk)),
+        ] {
+            _ = windowItem(title, selector, store.shortcuts.combo(command))
         }
         for i in 1...9 {
-            let item = NSMenuItem(
-                title: "Focus Window \(i)", action: #selector(focusOrdinal(_:)), keyEquivalent: String(i))
-            item.target = self
-            item.tag = i - 1
-            item.keyEquivalentModifierMask = .option
-            windowMenu.addItem(item)
+            let combo = store.shortcuts.combo(.focusWindow).map { KeyCombo(KeyCombo.digits[i - 1], String(i), $0.modifiers) }
+            windowItem("Focus Window \(i)", #selector(focusOrdinal(_:)), combo).tag = i - 1
         }
         main.addItem(windowMenuItem)
         let helpItem = NSMenuItem(title: "Help", action: nil, keyEquivalent: "")
@@ -192,10 +192,10 @@ extension AppDelegate {
                 #selector(toggleAgentControl))
             item("Record scrolling isolation test (5 seconds)", #selector(recordScrollingTest))
             menu.addItem(.separator())
-            item("Ask Kolom… · ⌥K", #selector(openAsk))
-            item("Scroll to Desktop · ⌥D", #selector(showDesktop))
+            item("Ask Kolom…" + ShortcutStore.shared.suffix(.ask), #selector(openAsk))
+            item("Scroll to Desktop" + ShortcutStore.shared.suffix(.desktop), #selector(showDesktop))
             item("Arrange focused window…", #selector(moveWindow), enabled: model.commandWindow != nil)
-            item("Toggle Kolom commands · ⌥M", #selector(toggleCommands))
+            item("Toggle Kolom commands" + ShortcutStore.shared.suffix(.commands), #selector(toggleCommands))
             let source = model.commandWindow
             let move = item("Move focused window to display", nil, enabled: source != nil)
             let destinations = NSMenu()

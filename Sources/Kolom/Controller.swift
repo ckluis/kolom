@@ -128,10 +128,13 @@ final class KolomController: ObservableObject {
         bridge.onWriteDelivered = { [weak self] id, frame in
             self?.geometryFeedback.delivered(id, frame: frame, time: Date().timeIntervalSinceReferenceDate)
         }
-        nativeMouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .leftMouseUp]) {
+        nativeMouseMonitor = NSEvent.addGlobalMonitorForEvents(matching: [.leftMouseDown, .leftMouseDragged, .leftMouseUp]) {
             [weak self] event in
             guard let self, self.enabled else { return }
-            if event.type == .leftMouseDown {
+            if event.type == .leftMouseDragged {
+                // It is the user's now: do not hold it to a size it was still being given.
+                if let window = self.nativeGesture.window { self.bridge.letGo(window) }
+            } else if event.type == .leftMouseDown {
                 // Where the press was, not where the pointer is by now. Global events
                 // carry screen coordinates.
                 let top = NSScreen.screens.first?.frame.maxY ?? 0
@@ -434,9 +437,12 @@ final class KolomController: ObservableObject {
                 retained[id].map { bridge.unresponsivePIDs.contains($0.pid) || bridge.isFullScreen($0.element) }
                     ?? false
             })
+        // A hidden app's windows leave the strip, in view or not, and come back to their places.
+        let hiddenApps = Set(NSWorkspace.shared.runningApplications.filter(\.isHidden).map(\.processIdentifier))
+        let outOfView = offStrip.filter { id in retained[id].map { !hiddenApps.contains($0.pid) } ?? true }
         let fresh = reconcileRetainedWindows(
             discovered: uniqueByID(discovered, id: \.id), previous: retained,
-            hidden: offStrip.union(away).union(waiting).union(
+            hidden: outOfView.union(away).union(waiting).union(
                 retained.values.filter { bridge.unresponsivePIDs.contains($0.pid) }.map(\.id)), isAlive: isOpen)
         // Waiting windows that closed leave their strips.
         strips.drop(waiting.subtracting(fresh.keys))
@@ -455,6 +461,9 @@ final class KolomController: ObservableObject {
         let changedMembership = Set(fresh.keys) != Set(windows.keys)
         var changed = force || changedMembership || !returned.isEmpty
         for id in returned { expected.removeValue(forKey: id) }
+        // Nor is a window that left the strip where Kolom last put it: showing a hidden app
+        // brings its windows back into view.
+        for id in retained.keys where fresh[id] == nil { expected.removeValue(forKey: id) }
         for w in retained.values where recovered.contains(w.pid) {
             expected.removeValue(forKey: w.id)
             changed = true
@@ -472,13 +481,27 @@ final class KolomController: ObservableObject {
             geometryUndecided = nativeGesture.released(at: Date().timeIntervalSinceReferenceDate) != nil
             // Retained windows of busy apps carry stale frames; they are not readings.
             for w in found
-            where w.pid != getpid() && !offStrip.contains(w.id) && !bridge.unresponsivePIDs.contains(w.pid)
+            where w.pid != getpid() && !bridge.unresponsivePIDs.contains(w.pid)
                 && !absentWindows.contains(w.id)
             {
                 guard let previous = expected[w.id], let display = displayForWindow(w.id) else { continue }
+                if offStrip.contains(w.id) {
+                    // Out of view, nobody drags it, but macOS can bring it back into view (its
+                    // app was shown again, a display changed). Put away once more, then left.
+                    if !bridge.isMoving(w.id), !bridge.isUnfinished(w.id),
+                        geometryFeedback.decision(
+                            w.id, actual: w.frame, time: Date().timeIntervalSinceReferenceDate, userGesture: false)
+                            == .retry
+                    {
+                        expected.removeValue(forKey: w.id)
+                        changed = true
+                    }
+                    continue
+                }
                 // Its newest frame is still on the way, so this reading is from before; or a
                 // click came while the app was still taking it. A real drag shows later too.
-                if bridge.isMoving(w.id)
+                // A size it is still animating to is not one it chose, either.
+                if bridge.isMoving(w.id) || (gestureWindow != w.id && bridge.isUnfinished(w.id))
                     || (gestureWindow == w.id
                         && geometryFeedback.isSettling(w.id, time: Date().timeIntervalSinceReferenceDate))
                 {
@@ -634,6 +657,8 @@ final class KolomController: ObservableObject {
                         detail: "back in its place after \(Int(Date().timeIntervalSince(entry.time))) s away")
                 }
             }
+            // The widths of a forced pass are being set anew, with their own place to scroll to.
+            if !force { space.holdView(from: before) }
             if !force, let opened = ids.last(where: { !previouslyAssigned.contains($0) && !returnedHere.contains($0) }) {
                 space.reveal(opened, viewportWidth: viewport(d).width)
                 newlyRevealed = opened

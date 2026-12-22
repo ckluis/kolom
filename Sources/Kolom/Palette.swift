@@ -100,7 +100,7 @@ struct PlacementPalette: View {
                 Text("↑ ↓  Choose")
                 Text("↵  Move")
                 Spacer()
-                Text("Typed placement · ⌥K asks in plain words")
+                Text("Typed placement" + (ShortcutStore.shared.text(.ask).isEmpty ? "" : " · \(ShortcutStore.shared.text(.ask)) asks in plain words"))
             }.font(.system(size: 10)).foregroundColor(.secondary).padding(14)
         }.frame(width: 570, height: 480).background(Color(red: 0.96, green: 0.97, blue: 0.93))
             .foregroundColor(.primary).preferredColorScheme(.light)

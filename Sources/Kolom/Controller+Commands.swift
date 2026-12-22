@@ -192,6 +192,13 @@ extension KolomController {
         saveLayout()
         return true
     }
+    /// One step along the strip, or into, within and out of a stack.
+    func carry(_ id: String, _ direction: CarryDirection) {
+        guard !agentBusy, demo || acting, let d = displayForWindow(id),
+            workspaces[d.id]?.carry(id, direction) == true
+        else { return }
+        focus(id)
+    }
     func height(_ id: String, _ value: Double) {
         guard let d = displayForWindow(id) else { return }
         workspaces[d.id]?.setHeight(id, height: value, availableHeight: viewport(d).height)

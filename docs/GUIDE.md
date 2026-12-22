@@ -88,10 +88,12 @@ Kolom checks the system trust result and, when necessary, performs a read-only c
 | Option K | Ask Kolom |
 | Control Option K | Open placement palette globally |
 | Control Option Left / Right | Narrower / wider column. The stops are a third, half, two thirds and the whole viewport (quarters too on wide displays), sized so that they fill it together with their gaps, plus the width last set by hand (0.2.32) |
+| Control Option Shift Left / Right | Trade places with the next column, or leave a stack on that side. In a grid, windows trade places and the grid keeps its shape (0.2.35) |
+| Control Option Shift Up / Down | Move within a stack. A window on its own joins the column to its left, or to its right when that is full or there is none (0.2.35) |
 | Command K | Open placement palette while Kolom is active |
 | Escape | Close placement palette |
 
-Global shortcuts are registered only while management is enabled. Registration conflicts appear in Kolom's status message. The palette deliberately uses Control Option K globally so it does not steal Command K from other applications.
+Global shortcuts are registered only while management is enabled. Every one can be changed or switched off in the guide, under Moves (0.2.35): click it and press the new keys. Kolom refuses keys that it already uses, that macOS uses, or that lack Control and Option (function keys excepted). The choice is kept in the `shortcuts` preference. A key that another app has registered is marked there and named in Kolom's status message. The palette deliberately uses Control Option K globally so it does not steal Command K from other applications.
 
 ## Important alpha boundaries
 
@@ -124,7 +126,8 @@ Native integration needs Accessibility permission and manual testing with real a
 - `Sources/Kolom/Views.swift`: rail, optional command shelf, and settings.
 - `Sources/Kolom/Palette.swift`: keyboard placement interface.
 - `Sources/KolomCore/AskIntent.swift`: `resolveAsk`, the check between the model's structured command and execution.
-- `Sources/Kolom/Hotkeys.swift`: Carbon hotkey registration and conflict handling.
+- `Sources/KolomCore/Shortcuts.swift`: commands, standard keys, clashes. `Sources/Kolom/ShortcutStore.swift`: saving and recording. `Sources/Kolom/Hotkeys.swift`: Carbon registration.
+- `Sources/KolomCore/Carry.swift`: moving a window one step from the keyboard.
 - `Sources/Kolom/StripInput.swift`: scroll input and native column resize handles.
 - `Sources/Kolom/main.swift`: startup, the single-instance lock and the recovery watchdog.
 - `Sources/Kolom/AppDelegate.swift`: app lifecycle and quitting; `AppDelegate+Menus.swift` (menu bar icon and main menu), `AppDelegate+Panels.swift` (rails and panels on screen), `AppDelegate+Updates.swift`, `AppDelegate+Palette.swift` (move palette, Ask Kolom).

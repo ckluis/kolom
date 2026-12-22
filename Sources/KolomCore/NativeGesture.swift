@@ -53,3 +53,22 @@ public func resizeNeedsStaging(from current: CGRect, to target: CGRect, screens:
     return (target.height > current.height + 4 && current.minY + target.height > bounds.maxY)
         || (target.width > current.width + 4 && current.minX + target.width > bounds.maxX)
 }
+
+/// Where a window of this size stands wholly on its screen, as near as possible to where it
+/// is to go; nil when it already does there.
+public func placeOnScreen(_ target: CGRect, screens: [CGRect]) -> CGPoint? {
+    func overlap(_ screen: CGRect) -> CGFloat {
+        let shared = screen.intersection(target)
+        return shared.isNull ? 0 : shared.width * shared.height
+    }
+    func distance(_ screen: CGRect) -> CGFloat {
+        max(screen.minX - target.maxX, target.minX - screen.maxX, 0)
+            + max(screen.minY - target.maxY, target.minY - screen.maxY, 0)
+    }
+    guard let screen = screens.max(by: { (overlap($0), -distance($0)) < (overlap($1), -distance($1)) }),
+        !screen.insetBy(dx: -1, dy: -1).contains(target)
+    else { return nil }
+    return CGPoint(
+        x: max(screen.minX, min(target.minX, screen.maxX - target.width)),
+        y: max(screen.minY, min(target.minY, screen.maxY - target.height)))
+}

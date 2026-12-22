@@ -202,7 +202,7 @@ struct AskView: View {
             Divider()
             Text(
                 ask.unavailable == nil
-                    ? "Understood by Apple's on-device model · nothing leaves this Mac · ⌥K" : "Ask Kolom is unavailable"
+                    ? "Understood by Apple's on-device model · nothing leaves this Mac" + ShortcutStore.shared.suffix(.ask) : "Ask Kolom is unavailable"
             )
             .font(.system(size: 10)).foregroundColor(.secondary).padding(.horizontal, 20).padding(.vertical, 12)
         }

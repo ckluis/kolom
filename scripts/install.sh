@@ -27,6 +27,14 @@ done
 (( $(sw_vers -productVersion | cut -d. -f1) >= 13 )) || fail "Kolom needs macOS 13 or later."
 xcrun --find swift >/dev/null 2>&1 || fail "Swift is missing. Run: xcode-select --install"
 # Replacing a running bundle would strand the windows it manages.
+(( ! QUIT )) && /usr/bin/pgrep -x Kolom >/dev/null &&
+  fail "Kolom is running. Quit it from its menu bar icon (your windows are restored), or run this with --quit-running."
+
+# A stable local identity keeps the Accessibility permission across updates.
+./scripts/make-signing-identity.sh
+KOLOM_APP_DIR="$PROJECT_DIR/build/Kolom.app" ./scripts/build-app.sh
+
+# Quit only now: if the build fails, Kolom keeps running.
 if (( QUIT )) && /usr/bin/pgrep -x Kolom >/dev/null; then
   # The app, not its recovery helper: the helper restores windows if the app exits
   # without doing so (copies before 0.2.2 do not handle SIGTERM) and then exits too.
@@ -48,13 +56,6 @@ if (( QUIT )) && /usr/bin/pgrep -x Kolom >/dev/null; then
   /usr/bin/pgrep -x Kolom >/dev/null &&
     fail "Kolom is still running, perhaps asking about windows it could not restore. Answer it, then run this again."
 fi
-/usr/bin/pgrep -x Kolom >/dev/null &&
-  fail "Kolom is running. Quit it from its menu bar icon (your windows are restored), or run this with --quit-running."
-
-# A stable local identity keeps the Accessibility permission across updates.
-./scripts/make-signing-identity.sh
-KOLOM_APP_DIR="$PROJECT_DIR/build/Kolom.app" ./scripts/build-app.sh
-
 DEST=/Applications
 [[ -w "$DEST" ]] || DEST="$HOME/Applications"
 mkdir -p "$DEST" "$HOME/.local/bin"
@@ -80,7 +81,7 @@ Kolom starts managing windows as soon as it is allowed.
   ⌥← / ⌥→   previous / next column      ⌥1…⌥9   focus a window
   ⌥D        scroll to the desktop        ⌃⌥K     move the focused window
   ⌥M        Kolom commands               ⌥K      Ask Kolom (\"3×2 terminals on screen 2\")
-  ⌃⌥← / ⌃⌥→ narrower / wider column
+  ⌃⌥← / ⌃⌥→ narrower / wider column      ⌃⌥⇧ + arrows  move or stack the window
   ?  in each rail opens the built-in guide
 "
 if (( OPEN )); then open "$DEST/Kolom.app"; fi
