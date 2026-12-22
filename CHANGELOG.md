@@ -1,3 +1,7 @@
+## 0.2.37 — 2026-12-22
+
+- **Full screen and switching Spaces work after a display was unplugged.** Kolom still counted unplugged displays as showing their old Space, so it moved windows that were on a Space out of view. macOS then jumped back to that Space, and the window lost its place and width.
+
 ## 0.2.36 — 2026-12-22
 
 - **Hiding and showing an app leaves the strip as it was.** A window scrolled out of view could come back over the others when its app was shown again (⌘H, then a click in the Dock), and stay there. Kolom now puts it back out of view.

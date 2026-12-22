@@ -23,6 +23,14 @@ public struct SpaceStrips: Codable, Equatable {
     /// Strips of Spaces not shown, by display and Space.
     public private(set) var stashed: [String: [UInt64: Workspace]] = [:]
 
+    /// The displays connected at the last reading. The others keep their entries above for
+    /// when they return, but show nothing meanwhile.
+    private var connected: Set<String> = []
+    private enum CodingKeys: String, CodingKey { case shown, order, stashed }
+    public static func == (a: SpaceStrips, b: SpaceStrips) -> Bool {
+        a.shown == b.shown && a.order == b.order && a.stashed == b.stashed
+    }
+
     public init() {}
 
     public var isEmpty: Bool { shown.isEmpty }
@@ -43,6 +51,7 @@ public struct SpaceStrips: Codable, Equatable {
     /// Starts from what each display shows; strips kept from before (a restart)
     /// stay for Spaces that still exist.
     public mutating func start(_ current: [String: Shown]) {
+        connected = Set(current.keys)
         for (display, now) in current {
             renumber(display, to: now)
             shown[display] = now.current
@@ -58,6 +67,7 @@ public struct SpaceStrips: Codable, Equatable {
     /// (disconnected) keeps its strips for when it returns.
     @discardableResult
     public mutating func update(_ current: [String: Shown], workspaces: inout [String: Workspace]) -> Set<String> {
+        connected = Set(current.keys)
         var changed: Set<String> = []
         for (display, now) in current {
             renumber(display, to: now)
@@ -98,13 +108,17 @@ public struct SpaceStrips: Codable, Equatable {
         return changed
     }
 
-    /// The display a Space belongs to, if known.
+    /// The connected display a Space belongs to, if known. Displays share Space numbers
+    /// over time: one unplugged long ago can have the same Space 1 on record.
     public func display(of space: UInt64) -> String? {
-        order.first { $0.value.contains(space) }?.key ?? shown.first { $0.value == space }?.key
+        order.first { connected.contains($0.key) && $0.value.contains(space) }?.key
+            ?? shown.first { connected.contains($0.key) && $0.value == space }?.key
     }
 
-    /// Whether a Space is shown on some display.
-    public func isShown(_ space: UInt64) -> Bool { shown.values.contains(space) }
+    /// Whether a Space is shown on some connected display.
+    public func isShown(_ space: UInt64) -> Bool {
+        shown.contains { connected.contains($0.key) && $0.value == space }
+    }
 
     /// Puts a window that the WindowServer says is on a Space not shown into that
     /// Space's waiting strip (as its own column, unless it is already there), taking
