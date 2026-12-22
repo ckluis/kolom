@@ -111,5 +111,15 @@ func spaceStripChecks() throws {
     XCTAssertEqual(desk.update(["pm": S(current: 1, ordered: [1])], workspaces: &alone), ["pm"])
     XCTAssertEqual(alone["pm"]?.windowIDs, ["cmux", "text"])
     XCTAssertEqual(alone["pm"]?.columns.first?.width, 838)
+    // On no Space for a moment (2026-12-22: Claude's window, put away by its app, joined the
+    // strip of the desktop switched to, and came back last and at 640 points).
+    var away = SpaceStrips()
+    away.start(["pm": S(current: 1, ordered: [1, 215])])
+    var onDisplay = ["pm": strip(["cmux", "claude"])]
+    away.update(["pm": S(current: 215, ordered: [1, 215])], workspaces: &onDisplay)
+    XCTAssertTrue(away.isPutAway("claude", spaces: [], onScreen: false))
+    XCTAssertFalse(away.isPutAway("claude", spaces: [], onScreen: true))  // on every desktop
+    XCTAssertFalse(away.isPutAway("claude", spaces: [215], onScreen: false))
+    XCTAssertFalse(away.isPutAway("new", spaces: [], onScreen: false))
     print("PASS: each display's Spaces keep their own strips, swap on a switch, follow renumbering and let moved windows go")
 }

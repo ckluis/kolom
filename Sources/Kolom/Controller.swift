@@ -413,9 +413,16 @@ final class KolomController: ObservableObject {
         var offSpace: Set<String> = []
         if !strips.isEmpty {
             var seen: Set<String> = []
+            lazy var visible = Set(bridge.desktopSignature().windows.map(\.number))
             for w in discovered + Array(retained.values) where w.pid != getpid() && seen.insert(w.id).inserted {
                 guard let number = windowServerNumber(fromID: w.id, pid: w.pid),
-                    let spaces = Spaces.spaces(ofWindow: number), let space = spaces.first,
+                    let spaces = Spaces.spaces(ofWindow: number)
+                else { continue }
+                if strips.isPutAway(w.id, spaces: spaces, onScreen: visible.contains(number)) {
+                    offSpace.insert(w.id)
+                    continue
+                }
+                guard let space = spaces.first,
                     !spaces.contains(where: strips.isShown), strips.wait(w.id, on: space)
                 else { continue }
                 offSpace.insert(w.id)

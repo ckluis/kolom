@@ -134,6 +134,13 @@ public struct SpaceStrips: Codable, Equatable {
         return true
     }
 
+    /// A window that is on no Space the WindowServer can name is either on all of them or on
+    /// none: its app has put it away for now. One that waits in a strip and cannot be seen is
+    /// on none, and keeps its place there.
+    public func isPutAway(_ id: String, spaces: [UInt64], onScreen: @autoclosure () -> Bool) -> Bool {
+        spaces.isEmpty && elsewhere.contains(id) && !onScreen()
+    }
+
     /// Windows on a Space shown leave any waiting strip (a window moved there with
     /// Mission Control joins the strip it is in now).
     public mutating func claim(_ listed: Set<String>) {

@@ -1,3 +1,7 @@
+## 0.2.39 — 2026-12-22
+
+- **A window its app puts away for a moment keeps its place on its own desktop.** With several desktops on a display, it could join the desktop you switched to, and come back at the end of its strip at the standard width.
+
 ## 0.2.38 — 2026-12-22
 
 - **The mouse can no longer get stuck on one display.** Kolom keeps displays corner to corner while it manages windows, and carries the pointer across. macOS could bring them back that way after a reconnect, when Kolom no longer knew how you had arranged them, and quitting did not help. Kolom now remembers your arrangement for each set of monitors for good, always gives the pointer a way across, and puts such leftovers right on pause and quit.
