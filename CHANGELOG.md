@@ -1,6 +1,7 @@
 ## 0.2.39 — 2026-12-22
 
-- **A window its app puts away for a moment keeps its place on its own desktop.** With several desktops on a display, it could join the desktop you switched to, and come back at the end of its strip at the standard width.
+- **A window on several desktops keeps a place on each.** One that shows on all desktops of a display joined the strip of the desktop you switched to, and came back at the end of its own at the standard width.
+- **Restarting or updating Kolom on one desktop keeps the strips of the others.** Their order and widths were lost.
 - **An app that stops answering says so.** macOS pauses apps when memory runs out, and Kolom cannot move their windows: their place in the strip was just empty. After 10 seconds a card there now names the app and offers to resume it, which closes nothing.
 
 ## 0.2.38 — 2026-12-22

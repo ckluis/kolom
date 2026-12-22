@@ -434,20 +434,18 @@ final class KolomController: ObservableObject {
         // windows while they are on a Space not shown; placing one made macOS switch
         // back to its Space (0.2.16, the LG returned to its first Space within a second).
         var offSpace: Set<String> = []
+        // Windows on a Space shown and on others too, such as one assigned to all desktops.
+        var shared: [String: Set<UInt64>] = [:]
         if !strips.isEmpty {
             var seen: Set<String> = []
-            lazy var visible = Set(bridge.desktopSignature().windows.map(\.number))
             for w in discovered + Array(retained.values) where w.pid != getpid() && seen.insert(w.id).inserted {
                 guard let number = windowServerNumber(fromID: w.id, pid: w.pid),
                     let spaces = Spaces.spaces(ofWindow: number)
                 else { continue }
-                if strips.isPutAway(w.id, spaces: spaces, onScreen: visible.contains(number)) {
-                    offSpace.insert(w.id)
-                    continue
+                if spaces.count > 1, discoveredIDs.contains(w.id), spaces.contains(where: strips.isShown) {
+                    shared[w.id] = Set(spaces)
                 }
-                guard let space = spaces.first,
-                    !spaces.contains(where: strips.isShown), strips.wait(w.id, on: space)
-                else { continue }
+                guard strips.wait(w.id, on: spaces) else { continue }
                 offSpace.insert(w.id)
                 // It left the strip on screen (Mission Control): it is no longer laid out there.
                 for key in Array(workspaces.keys) where workspaces[key]?.windowIDs.contains(w.id) == true {
@@ -456,8 +454,8 @@ final class KolomController: ObservableObject {
             }
         }
         // Listed and on a Space shown: such a window leaves any waiting strip.
-        strips.claim(discoveredIDs.subtracting(offSpace))
-        let waiting = strips.elsewhere
+        strips.claim(discoveredIDs.subtracting(offSpace), alsoOn: shared)
+        let waiting = strips.elsewhere.subtracting(shared.keys)
         // Windows missing from this pass keep their column for a grace period,
         // or while in native full screen; closed windows are dropped.
         let previouslyAbsent = absentWindows
@@ -478,7 +476,13 @@ final class KolomController: ObservableObject {
             hidden: outOfView.union(away).union(waiting).union(
                 retained.values.filter { bridge.unresponsivePIDs.contains($0.pid) }.map(\.id)), isAlive: isOpen)
         // Waiting windows that closed leave their strips.
-        strips.drop(waiting.subtracting(fresh.keys))
+        strips.dropClosed(known: Set(fresh.keys)) { id in
+            guard let pid = id.split(separator: ":").first.flatMap({ Int32($0) }),
+                NSRunningApplication(processIdentifier: pid) != nil,
+                let number = windowServerNumber(fromID: id, pid: pid)
+            else { return false }
+            return serverWindows.contains(number)
+        }
         absentWindows = Set(fresh.keys).subtracting(discoveredIDs)
         for (id, window) in retained where fresh[id] == nil && NSRunningApplication(processIdentifier: window.pid) != nil {
             let reason =
