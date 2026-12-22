@@ -15,7 +15,7 @@ func windowReturnChecks() throws {
         let slot = space.slot(of: "note3")!
         XCTAssertEqual(slot.columnMates, ["note1", "note2"])
         XCTAssertEqual(slot.stackIndex, 2)
-        XCTAssertEqual(slot.rightNeighbor, "safari")
+        XCTAssertEqual(slot.right, ["safari"])
         // It drops out (missing from Accessibility past the grace), then is listed again:
         // reconcile alone would append it as a new 640-point column after Safari.
         space.reconcile(["note1", "note2", "safari"], defaultWidth: 640)
@@ -40,6 +40,41 @@ func windowReturnChecks() throws {
         XCTAssertFalse(empty.restore("b", to: lone))
         XCTAssertEqual(empty.windowIDs, ["x", "b"])
         print("PASS: a window that drops out and returns goes back into its stack at its old place and width")
+    }
+    // Several apps hidden one after another, then shown in any order (2026-12-22: cmux and
+    // Safari came back behind Claude).
+    do {
+        var strip = Workspace()
+        strip.reconcile(["cmux", "safari1", "safari2", "note1", "note2", "claude", "finder"], defaultWidth: 640)
+        XCTAssertTrue(strip.move("note2", to: "note1", placement: .below))
+        let whole = strip.columns.map { $0.tiles.map(\.id) }
+        let apps = [["cmux"], ["safari1", "safari2"], ["note1", "note2"], ["claude"]]
+        func orders(_ items: [[String]]) -> [[[String]]] {
+            items.isEmpty ? [[]] : items.indices.flatMap { i in
+                var rest = items
+                let first = rest.remove(at: i)
+                return orders(rest).map { [first] + $0 }
+            }
+        }
+        for leaving in orders(apps) {
+            for returning in orders(apps) {
+                var space = strip
+                var away: [(id: String, slot: WindowSlot)] = []
+                for app in leaving {
+                    let slots = app.map { (id: $0, slot: space.slot(of: $0, away: away)!) }
+                    away = slots + away
+                    space.reconcile(space.windowIDs.filter { !app.contains($0) }, defaultWidth: 640)
+                }
+                XCTAssertEqual(space.windowIDs, ["finder"])
+                for app in returning {
+                    space.reconcile(space.windowIDs + app, defaultWidth: 640)
+                    XCTAssertEqual(space.restore(away.filter { app.contains($0.id) }), Set(app))
+                    away.removeAll { app.contains($0.id) }
+                }
+                XCTAssertEqual(space.columns.map { $0.tiles.map(\.id) }, whole)
+            }
+        }
+        print("PASS: apps hidden one after another come back in their old order, whichever is shown first")
     }
 
 }

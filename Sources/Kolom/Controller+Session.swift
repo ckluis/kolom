@@ -76,7 +76,9 @@ extension KolomController {
         strips = (try? Data(contentsOf: stripsURL)).flatMap { try? JSONDecoder().decode(SpaceStrips.self, from: $0) }
             ?? SpaceStrips()
         if let shown = Spaces.shown() {
-            strips.start(shown)
+            // "Main" and displays not connected are no place for a strip.
+            let live = Set(realDisplays().map(\.id))
+            strips.start(shown.filter { live.contains($0.key) })
             record("space", ["started": strips.shown.mapValues { Int($0) }, "waiting": strips.elsewhere.count])
         } else {
             strips.reset()

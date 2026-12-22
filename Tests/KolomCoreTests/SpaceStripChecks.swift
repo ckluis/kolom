@@ -96,5 +96,20 @@ func spaceStripChecks() throws {
     XCTAssertEqual(visible["lg"]!.windowIDs, ["cmux"])  // the waiting window shows with its Space
     XCTAssertEqual(exact.stashed["lg"]?[797]?.windowIDs, ["notes"])
     XCTAssertTrue(exact.wait("notes", on: 797))  // still there: stays waiting
+    // Displays unplugged earlier also had a Space 1 (2026-12-22: cmux was taken for a window on
+    // screen when the only display went to a full-screen Space; it lost its place and width, and
+    // laying it out there made macOS leave full screen).
+    var desk = SpaceStrips()
+    desk.start(["pm": S(current: 1, ordered: [1]), "lg": S(current: 1, ordered: [1])])
+    desk = try JSONDecoder().decode(SpaceStrips.self, from: JSONEncoder().encode(desk))
+    desk.start(["pm": S(current: 1, ordered: [1])])
+    var alone = ["pm": Workspace(columns: [Column(width: 838, tiles: [Tile("cmux")]), Column(width: 640, tiles: [Tile("text")])], focus: "text")]
+    XCTAssertEqual(desk.update(["pm": S(current: 169, ordered: [1, 169])], workspaces: &alone), ["pm"])
+    XCTAssertTrue(!desk.isShown(1) && desk.isShown(169))
+    XCTAssertEqual(desk.display(of: 1), "pm")
+    XCTAssertTrue(desk.wait("cmux", on: 1))
+    XCTAssertEqual(desk.update(["pm": S(current: 1, ordered: [1])], workspaces: &alone), ["pm"])
+    XCTAssertEqual(alone["pm"]?.windowIDs, ["cmux", "text"])
+    XCTAssertEqual(alone["pm"]?.columns.first?.width, 838)
     print("PASS: each display's Spaces keep their own strips, swap on a switch, follow renumbering and let moved windows go")
 }

@@ -107,7 +107,7 @@ Screens are numbered left to right as they stand on your desk; the bar shows the
 | ⌃⌥K | move the focused window: before, after, above, below, another display |
 | ⌥M | Kolom commands |
 
-The menu bar icon has **Pause and restore windows**, **Quit Kolom**, the **Kolom Guide** and the settings.
+The menu bar icon has **Pause and restore windows**, **Quit Kolom**, **Gaps between windows**, the **Kolom Guide** and the settings.
 
 ## The display staircase
 

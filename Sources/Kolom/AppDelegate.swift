@@ -5,7 +5,10 @@ import SwiftUI
 import KolomCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMenuItemValidation {
-    let model = KolomController(storage: SmokeMode.storage)
+    let model: KolomController = {
+        KolomController.loadGap()
+        return KolomController(storage: SmokeMode.storage)
+    }()
     var smokeTest: SmokeTest?
     let appearance = DesktopAppearance()
     var themeObserver: AnyCancellable?

@@ -32,9 +32,37 @@ extension KolomController {
             performanceDisplay == display.id || guideDisplay == display.id
             ? performanceWidth : (commandDisplay == display.id ? 224 : 0)
         if diskMapShown, performanceDisplay == display.id { shelf += diskMapWidth(display) }
+        let gap = StripGap.width
         return CGRect(
-            x: display.frame.minX + 48 + shelf + 16, y: display.frame.minY + 16,
-            width: max(260, display.frame.width - 48 - shelf - 32), height: max(160, display.frame.height - 32))
+            x: display.frame.minX + 48 + shelf + gap, y: display.frame.minY + gap,
+            width: max(260, display.frame.width - 48 - shelf - 2 * gap),
+            height: max(160, display.frame.height - 2 * gap))
+    }
+    static let gapKey = "stripGap"
+    /// The gaps chosen last time, before anything is laid out.
+    static func loadGap() {
+        StripGap.use((UserDefaults.standard.object(forKey: gapKey) as? Double).flatMap(StripGap.init) ?? .standard)
+    }
+    /// Changes the gaps on every display and Space; columns keep their share of the screen.
+    func setGap(_ gap: StripGap) {
+        let old = StripGap.width
+        guard gap.rawValue != old, !agentBusy, !interacting else { return }
+        animation?.invalidate()
+        animation = nil
+        let before = Dictionary(uniqueKeysWithValues: displays.map { ($0.id, viewport($0).width) })
+        StripGap.use(gap)
+        if !SmokeMode.active { UserDefaults.standard.set(gap.rawValue, forKey: Self.gapKey) }
+        let after = Dictionary(uniqueKeysWithValues: displays.map { ($0.id, viewport($0).width) })
+        func change(_ display: String, _ space: inout Workspace) {
+            guard let before = before[display], let after = after[display] else { return }
+            space.regap(from: old, to: gap.rawValue, viewport: before, newViewport: after)
+            space.clampOffset(viewportWidth: after, desktopTail: true)
+        }
+        for id in Array(workspaces.keys) { change(id, &workspaces[id]!) }
+        strips.regapWaiting(change)
+        objectWillChange.send()
+        apply()
+        saveLayout()
     }
     func togglePerformance(_ displayID: String? = nil) {
         let target = displayID ?? pointerDisplay()?.id ?? displays.first?.id

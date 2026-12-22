@@ -1,3 +1,17 @@
+## 0.2.38 — 2026-12-22
+
+- **The mouse can no longer get stuck on one display.** Kolom keeps displays corner to corner while it manages windows, and carries the pointer across. macOS could bring them back that way after a reconnect, when Kolom no longer knew how you had arranged them, and quitting did not help. Kolom now remembers your arrangement for each set of monitors for good, always gives the pointer a way across, and puts such leftovers right on pause and quit.
+- **A window out of view no longer ends up on another display.** When a display came on, macOS could push a window that was still too tall for it onto the next one, where it floated over everything. Kolom now keeps at it until the window is back in its place.
+- **Apps hidden together come back in order.** When several were hidden and shown again, their columns could swap places, and a stack could come back at the end of the strip.
+- **A display that comes back shows what it showed before.** It started at the beginning of its strip, and the display that had looked after its windows could be left on an empty desktop.
+- **A start that sees no windows keeps your layout.** Now and then macOS lists none for a while. Kolom waited 15 seconds, then took every window for a new one, and widths and order were lost.
+- **Choose the gaps between windows**: narrow (8 points), standard (16) or wide (24), in the menu bar menu or the guide under **Displays**. Columns keep their share of the screen, so two halves still fill it exactly.
+- **For contributors:** a check that GitHub had no free Mac for is started again, twice at most. Checks that ran and failed stay red.
+
+## 0.2.37 — 2026-12-22
+
+- **Full screen and switching Spaces work after a display was unplugged.** Kolom still counted unplugged displays as showing their old Space, so it moved windows that were on a Space out of view. macOS then jumped back to that Space, and the window lost its place and width.
+
 ## 0.2.36 — 2026-12-22
 
 - **Hiding and showing an app leaves the strip as it was.** A window scrolled out of view could come back over the others when its app was shown again (⌘H, then a click in the Dock), and stay there. Kolom now puts it back out of view.

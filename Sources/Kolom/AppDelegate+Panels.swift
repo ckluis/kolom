@@ -292,7 +292,7 @@ extension AppDelegate {
                     let right = min(area.maxX, rect.maxX)
                     show(
                         "height-" + col.id.uuidString + tile.id,
-                        NSRect(x: left, y: top - rect.maxY - 13, width: right - left, height: 10), on: d.id,
+                        NSRect(x: left, y: top - rect.maxY - (StripGap.width + 10) / 2, width: right - left, height: 10), on: d.id,
                         window: tile.id, vertical: true)
                 }
             }

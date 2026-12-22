@@ -118,6 +118,9 @@ extension AppDelegate {
         DiskMapHost.open(path: "/", name: name ?? "Startup disk", startupDisk: true)
     }
     @objc func toggleGuide() { model.toggleGuide() }
+    @objc func selectGap(_ sender: NSMenuItem) {
+        if let gap = (sender.representedObject as? Double).flatMap(StripGap.init) { model.setGap(gap) }
+    }
     @objc func toggleIsolateDisplays() { model.isolateDisplays.toggle() }
     @objc func recordScrollingTest() { agent?.startTrace() }
     @objc func pauseSession() {
@@ -183,6 +186,18 @@ extension AppDelegate {
             option.target = self
             option.state = (UserDefaults.standard.string(forKey: "kolomTheme") ?? "Light") == name ? .on : .off
             themes.addItem(option)
+        }
+        let gapItem = item("Gaps between windows", nil)
+        let gaps = NSMenu()
+        gaps.autoenablesItems = false
+        gapItem.submenu = gaps
+        gapItem.isEnabled = true
+        for gap in StripGap.allCases {
+            let option = NSMenuItem(title: gap.name, action: #selector(selectGap(_:)), keyEquivalent: "")
+            option.target = self
+            option.representedObject = gap.rawValue
+            option.state = StripGap.current == gap ? .on : .off
+            gaps.addItem(option)
         }
         if model.managing {
             item("Keep displays apart while managing", #selector(toggleIsolateDisplays)).state =

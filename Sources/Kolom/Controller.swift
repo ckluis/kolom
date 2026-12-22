@@ -277,8 +277,11 @@ final class KolomController: ObservableObject {
     var absentWindows: Set<String> = []
     /// The temporary display staircase and the pointer routing that keeps crossings on the desk.
     lazy var arrangement = DisplayArrangement(
-        read: { Self.displayFrames() }, write: { Self.configureDisplays($0, $1) }, primary: { CGMainDisplayID() },
+        read: { Self.displayFrames() },
+        // A smoke run may stand beside a working Kolom, whose displays these are.
+        write: { SmokeMode.active ? .cannotComplete : Self.configureDisplays($0, $1) }, primary: { CGMainDisplayID() },
         mirrored: { CGDisplayIsInMirrorSet($0) != 0 },
+        identify: { CGDisplayCreateUUIDFromDisplayID($0).map { CFUUIDCreateString(nil, $0.takeRetainedValue()) as String } },
         stateURL: storage.appendingPathComponent("display-arrangement.json"),
         sessionID: Self.loginSessionID())
     let pointerRouter = PointerRouter()
@@ -488,14 +491,20 @@ final class KolomController: ObservableObject {
                 if offStrip.contains(w.id) {
                     // Out of view, nobody drags it, but macOS can bring it back into view (its
                     // app was shown again, a display changed). Put away once more, then left.
-                    if !bridge.isMoving(w.id), !bridge.isUnfinished(w.id),
-                        geometryFeedback.decision(
-                            w.id, actual: w.frame, time: Date().timeIntervalSinceReferenceDate, userGesture: false)
-                            == .retry
-                    {
+                    guard !bridge.isMoving(w.id), !bridge.isUnfinished(w.id) else { continue }
+                    let astray = displays.contains {
+                        let shown = $0.fullFrame.intersection(w.frame)
+                        return $0.id != display.id && !shown.isNull && shown.width > 12 && shown.height > 12
+                    }
+                    let decision = geometryFeedback.decision(
+                        w.id, actual: w.frame, time: Date().timeIntervalSinceReferenceDate, userGesture: false,
+                        astray: astray)
+                    if decision == .retry {
+                        if astray { recordGeometryObservation(w, requested: previous, decision: decision) }
                         expected.removeValue(forKey: w.id)
                         changed = true
                     }
+                    if astray, decision == .retry || decision == .settling { geometryUndecided = true }
                     continue
                 }
                 // Its newest frame is still on the way, so this reading is from before; or a
@@ -513,8 +522,10 @@ final class KolomController: ObservableObject {
                 if gestureWindow != w.id {
                     // AX success does not mean the app has finished adopting its size.
                     // Retry once after settling; never turn app constraints into a drag.
+                    let room = viewport(display)
                     let decision = geometryFeedback.decision(
-                        w.id, actual: w.frame, time: Date().timeIntervalSinceReferenceDate, userGesture: false)
+                        w.id, actual: w.frame, time: Date().timeIntervalSinceReferenceDate, userGesture: false,
+                        astray: w.frame.width > room.width + 4 || w.frame.height > room.height + 4)
                     recordGeometryObservation(w, requested: previous, decision: decision)
                     if decision == .settling || decision == .retry { geometryUndecided = true }
                     switch decision {
@@ -604,6 +615,9 @@ final class KolomController: ObservableObject {
             discovered: Set(fresh.keys), now: Date().timeIntervalSinceReferenceDate,
             isRunning: { self.isRunning(windowID: $0) },
             isBusy: { [bridge] id in Int32(id.prefix { $0 != ":" }).map(bridge.unresponsivePIDs.contains) ?? false })
+        if fresh.isEmpty, !held.isEmpty {
+            record("nothing seen", ["held": held.count, "onScreen": bridge.desktopSignature().windows.count, "access": bridge.trusted])
+        }
         noteStartupHold(held)
         geometryFeedback.retain(Set(fresh.keys).union(suspended.keys))
         displayMemory.prune(live: Set(fresh.keys).union(suspended.keys).union(held))
@@ -642,20 +656,20 @@ final class KolomController: ObservableObject {
             space.reconcile(
                 ids, defaultWidth: min(640, max(300, viewport(d).width * 0.55)),
                 viewportWidth: force ? nil : viewport(d).width)
+            let away = departed.filter { $0.value.display == d.id }.sorted { $0.value.time > $1.value.time }
+                .map { (id: $0.key, slot: $0.value.slot) }
             for id in before.windowIDs where !space.windowIDs.contains(id) {
-                if let slot = before.slot(of: id) { departed[id] = (d.id, slot, Date()) }
+                if let slot = before.slot(of: id, away: away) { departed[id] = (d.id, slot, Date()) }
             }
-            var returnedHere: Set<String> = []
-            for id in space.windowIDs where !before.windowIDs.contains(id) {
-                guard let entry = departed[id], entry.display == d.id else { continue }
-                departed[id] = nil
-                if Date().timeIntervalSince(entry.time) < Self.departedMemory, space.restore(id, to: entry.slot) {
-                    // Back where it was: not a new window, so the strip does not jump to it.
-                    returnedHere.insert(id)
+            // Back where they were: not new windows, so the strip does not jump to them.
+            let returning = space.windowIDs.filter { !before.windowIDs.contains($0) && departed[$0]?.display == d.id }
+            let returnedHere = space.restore(returning.map { (id: $0, slot: departed[$0]!.slot) })
+            for id in returning {
+                if returnedHere.contains(id), let time = departed[id]?.time {
                     logWindowEvent(
-                        "returned", id: id,
-                        detail: "back in its place after \(Int(Date().timeIntervalSince(entry.time))) s away")
+                        "returned", id: id, detail: "back in its place after \(Int(Date().timeIntervalSince(time))) s away")
                 }
+                departed[id] = nil
             }
             // The widths of a forced pass are being set anew, with their own place to scroll to.
             if !force { space.holdView(from: before) }

@@ -19,9 +19,38 @@ public func isolatedDisplayArrangement(_ frames: [UInt32: CGRect], primary: UInt
     return displayStaircase(frames, primary: primary)
 }
 
-/// True for the shape Kolom applies; such frames are never taken as the user's desk.
-public func isDisplayStaircase(_ frames: [UInt32: CGRect], primary: UInt32) -> Bool {
-    frames.count > 1 && frames[primary] != nil && displayStaircase(frames, primary: primary) == frames
+/// Whether the pointer can get from every display to every other across shared edges. macOS
+/// never lets the user arrange displays otherwise; Kolom's corner-to-corner staircase is
+/// such a shape, and macOS can keep it (a display-mode change, a reconnect).
+public func displaysAreReachable(_ frames: [UInt32: CGRect]) -> Bool {
+    guard let first = frames.keys.min() else { return true }
+    func touch(_ a: CGRect, _ b: CGRect) -> Bool {
+        let x = min(a.maxX, b.maxX) - max(a.minX, b.minX), y = min(a.maxY, b.maxY) - max(a.minY, b.minY)
+        return (x > 1 && y >= -1) || (y > 1 && x >= -1)
+    }
+    var reached: Set<UInt32> = [first], open = [first]
+    while let id = open.popLast() {
+        for (other, frame) in frames where !reached.contains(other) && touch(frames[id]!, frame) {
+            reached.insert(other)
+            open.append(other)
+        }
+    }
+    return reached.count == frames.count
+}
+
+/// The displays in one row in their order from left to right, tops level with the primary.
+/// `order` gives that order when it is known from another arrangement.
+public func displayRow(_ frames: [UInt32: CGRect], order: [UInt32: CGRect]? = nil, primary: UInt32) -> [UInt32: CGRect] {
+    let places = order ?? frames
+    let ids = frames.keys.sorted { (places[$0]?.minX ?? 0, $0) < (places[$1]?.minX ?? 0, $1) }
+    var x = 0.0
+    var row: [UInt32: CGRect] = [:]
+    for id in ids {
+        row[id] = CGRect(origin: CGPoint(x: x, y: 0), size: frames[id]!.size)
+        x += frames[id]!.width
+    }
+    let anchor = row[primary]?.minX ?? 0
+    return row.mapValues { $0.offsetBy(dx: -anchor, dy: 0) }
 }
 
 /// Widest first along x, each top at the previous bottom, anchored on the primary.
@@ -148,6 +177,17 @@ public final class DisplayArrangement {
     private let stateURL: URL?
     private let sessionID: String?
     private var stored: Stored?
+    /// The display's own identity: numbers change when it reconnects and at every login.
+    private let identify: (UInt32) -> String?
+    /// The user's arrangements by monitor, newest last, kept for good.
+    private var known: [[String: CGRect]] = []
+    private var knownURL: URL? { stateURL?.deletingLastPathComponent().appendingPathComponent("known-desks.json") }
+    /// macOS has Kolom's staircase on record as the arrangement of these displays: only a
+    /// lasting change puts the user's back.
+    private var committed = false
+    /// The desk is a guess (never seen these displays arranged): not worth keeping for good.
+    private var guessed = false
+    private var lasting: CGConfigureOption { guessed ? .forSession : .permanently }
 
     struct Stored: Codable, Equatable {
         var version = 1
@@ -159,8 +199,9 @@ public final class DisplayArrangement {
     public init(
         read: @escaping () -> [UInt32: CGRect], write: @escaping ([UInt32: CGRect], CGConfigureOption) -> CGError,
         primary: @escaping () -> UInt32, mirrored: @escaping (UInt32) -> Bool = { _ in false },
-        stateURL: URL? = nil, sessionID: String? = nil
+        identify: @escaping (UInt32) -> String? = { _ in nil }, stateURL: URL? = nil, sessionID: String? = nil
     ) {
+        self.identify = identify
         self.read = read
         self.write = write
         self.primary = primary
@@ -173,6 +214,11 @@ public final class DisplayArrangement {
             value.desk.values.allSatisfy({ $0.width > 0 && $0.height > 0 && $0.minX.isFinite && $0.minY.isFinite })
         {
             stored = value
+        }
+        if let knownURL, let data = try? Data(contentsOf: knownURL),
+            let value = try? JSONDecoder().decode([[String: CGRect]].self, from: data)
+        {
+            known = value
         }
     }
 
@@ -189,11 +235,19 @@ public final class DisplayArrangement {
             return false
         }
         defer { save() }
+        if current != applied {
+            if displaysAreReachable(current) {
+                committed = false
+                learn(current)
+            } else {
+                committed = true
+            }
+        }
         // A display-mode change can commit Kolom's staircase to the session; recover
         // only Kolom's exact last geometry. A new native arrangement wins.
         if applied.isEmpty, let stored, decode(stored.technical) == current,
             Set(decode(stored.desk).keys) == Set(current.keys),
-            !isDisplayStaircase(decode(stored.desk), primary: primary)
+            displaysAreReachable(decode(stored.desk))
         {
             desk = decode(stored.desk)
             applied = current
@@ -215,7 +269,7 @@ public final class DisplayArrangement {
             }
         // Resolution and main-display changes keep the desk; a new native
         // arrangement of the same displays is the user's.
-        if !same, let known = saved[ids] {
+        if !same, let known = saved[ids], known.allSatisfy({ current[$0.key]?.size == $0.value.size }) {
             desk = known
         } else if desk.isEmpty || (!resized && !translated) {
             desk = deskFor(current, primary: primary)
@@ -223,16 +277,14 @@ public final class DisplayArrangement {
         if let anchor = desk[primary]?.origin {
             desk = desk.mapValues { $0.offsetBy(dx: -anchor.x, dy: -anchor.y) }
         }
-        guard !desk.isEmpty else {
-            applied = current
-            status = "ambiguous"
-            return false
-        }
         saved[ids] = desk
         guard !current.keys.contains(where: mirrored) else {
-            applied = current
+            // Not taken apart, but not left with a display the pointer cannot reach either.
+            // For now only: a lasting change would keep the mirroring too, which may be temporary.
+            if !displaysAreReachable(current) { _ = write(desk, .forAppOnly) }
+            applied = read()
             status = "native"
-            return false
+            return applied != current
         }
         let desired = isolatedDisplayArrangement(current, primary: primary)
         guard desired != current else {
@@ -247,8 +299,10 @@ public final class DisplayArrangement {
             if observed != current { _ = write(current, .forAppOnly) }
             applied = read()
             desk = deskFor(applied, primary: primary)
+            // Corner to corner all the same: the pointer still has to be carried across.
             status =
-                desk.isEmpty ? "ambiguous" : result == .success ? "observation-mismatch" : "failed:\(result.rawValue)"
+                !displaysAreReachable(applied)
+                ? "isolated" : result == .success ? "observation-mismatch" : "failed:\(result.rawValue)"
             return observed != current
         }
         applied = observed
@@ -263,12 +317,25 @@ public final class DisplayArrangement {
             applied = [:]
             status = "native"
         }
+        // Left corner to corner by an earlier session, with nothing to carry the pointer.
+        if current != applied, !displaysAreReachable(current) {
+            desk = deskFor(current, primary: primary())
+            _ = write(desk, lasting)
+            return true
+        }
+        // Put right for now only, while displays were mirrored.
+        if committed, !desk.isEmpty, current == applied, current == desk {
+            _ = write(desk, lasting)
+            committed = false
+            return true
+        }
         // Never undo a newer arrangement made after the last reconciliation.
         guard !desk.isEmpty, current == applied, Set(current.keys) == Set(desk.keys), current != desk else {
             return false
         }
         // Absolute desk origins: the desk is stored relative to the primary at (0, 0).
-        let result = write(desk, .forAppOnly)
+        let result = write(desk, committed ? lasting : .forAppOnly)
+        committed = false
         if result != .success || read() != desk {
             // The staircase may have been committed to the session (a display-mode change).
             _ = write(desk, .forSession)
@@ -282,9 +349,41 @@ public final class DisplayArrangement {
     }
 
     private func deskFor(_ frames: [UInt32: CGRect], primary: UInt32) -> [UInt32: CGRect] {
-        guard isDisplayStaircase(frames, primary: primary) else { return frames }
-        let candidates = [desk, stored.map { decode($0.desk) } ?? [:]]
-        return candidates.first { Set($0.keys) == Set(frames.keys) && !isDisplayStaircase($0, primary: primary) } ?? [:]
+        guessed = false
+        guard !displaysAreReachable(frames) else { return frames }
+        let candidates = [desk, stored.map { decode($0.desk) } ?? [:], remembered(frames) ?? [:]]
+        guard let found = candidates.first(where: { Set($0.keys) == Set(frames.keys) && displaysAreReachable($0) })
+        else {
+            guessed = true
+            return displayRow(frames, primary: primary)
+        }
+        // Another resolution since: the same order, without gaps or overlaps.
+        return frames.allSatisfy { found[$0.key]!.size == $0.value.size }
+            ? found : displayRow(frames, order: found, primary: primary)
+    }
+    private func names(_ frames: [UInt32: CGRect]) -> [UInt32: String]? {
+        let names = frames.keys.reduce(into: [UInt32: String]()) { $0[$1] = identify($1) }
+        return names.count == frames.count && Set(names.values).count == names.count ? names : nil
+    }
+    private func remembered(_ frames: [UInt32: CGRect]) -> [UInt32: CGRect]? {
+        guard let names = names(frames) else { return nil }
+        let wanted = Set(names.values)
+        guard let desk = known.last(where: { Set($0.keys) == wanted }) ?? known.last(where: { wanted.isSubset(of: $0.keys) })
+        else { return nil }
+        // Some of the displays of a larger desk: as they stand there, closed up if need be.
+        let found = names.mapValues { desk[$0]! }
+        return displaysAreReachable(found) ? found : displayRow(found, primary: primary())
+    }
+    private func learn(_ frames: [UInt32: CGRect]) {
+        guard let names = names(frames), !frames.keys.contains(where: mirrored) else { return }
+        let desk = Dictionary(uniqueKeysWithValues: frames.map { (names[$0.key]!, $0.value) })
+        guard known.last != desk else { return }
+        known.removeAll { Set($0.keys) == Set(desk.keys) }
+        known = Array((known + [desk]).suffix(20))
+        guard let knownURL, let data = try? JSONEncoder().encode(known) else { return }
+        try? FileManager.default.createDirectory(
+            at: knownURL.deletingLastPathComponent(), withIntermediateDirectories: true)
+        try? data.write(to: knownURL, options: .atomic)
     }
     private func decode(_ frames: [String: CGRect]) -> [UInt32: CGRect] {
         Dictionary(uniqueKeysWithValues: frames.compactMap { key, value in UInt32(key).map { ($0, value) } })

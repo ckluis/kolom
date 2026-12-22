@@ -26,14 +26,14 @@ public enum ColumnShare: String, CaseIterable {
         case .full: (1, 1)
         }
     }
-    public func width(viewport: Double, gap: Double = 16) -> Double {
+    public func width(viewport: Double, gap: Double = StripGap.width) -> Double {
         let (taken, of) = parts
         let one = (viewport - (of - 1) * gap) / of
         return max(260, taken * one + (taken - 1) * gap)
     }
     /// Those worth offering on this screen, narrowest first. A share of a small screen
     /// too narrow to use is left out; quarters need a wide one.
-    public static func offered(viewport: Double, gap: Double = 16) -> [ColumnShare] {
+    public static func offered(viewport: Double, gap: Double = StripGap.width) -> [ColumnShare] {
         let quarters = quarter.width(viewport: viewport, gap: gap) >= 420
         return allCases.filter { share in
             if share == .quarter || share == .threeQuarters { return quarters }
@@ -52,7 +52,7 @@ extension Workspace {
     /// width the user last dragged is one of the stops, so stepping past it and back
     /// returns to it. Returns false when there is nothing further that way.
     @discardableResult public mutating func resizeColumn(
-        _ id: String, _ resize: ColumnResize, viewportWidth: Double, gap: Double = 16
+        _ id: String, _ resize: ColumnResize, viewportWidth: Double, gap: Double = StripGap.width
     ) -> Bool {
         guard viewportWidth.isFinite, viewportWidth > 0, let c = columnIndex(id) else { return false }
         let now = columns[c].width
@@ -81,7 +81,7 @@ extension Workspace {
     /// Where a new window's column goes: right after the column in use. If the user has
     /// swiped that one out of view, after the column nearest the middle of what they are
     /// looking at; at the desktop, at the end. A grid is never split.
-    public func openingIndex(viewportWidth: Double, gap: Double = 16) -> Int {
+    public func openingIndex(viewportWidth: Double, gap: Double = StripGap.width) -> Int {
         var x = -offset
         var visible: [Double] = []
         var distance: [Double] = []

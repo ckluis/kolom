@@ -13,8 +13,8 @@ func displayChecks() throws {
         ]
         let stairs = isolatedDisplayArrangement(desk, primary: 1)
         XCTAssertEqual(stairs[1], desk[1])
-        XCTAssertTrue(isDisplayStaircase(stairs, primary: 1))
-        XCTAssertFalse(isDisplayStaircase(desk, primary: 1))
+        XCTAssertFalse(displaysAreReachable(stairs))
+        XCTAssertTrue(displaysAreReachable(desk))
         XCTAssertEqual(isolatedDisplayArrangement(stairs, primary: 1), stairs)
         // No display shares any part of an edge with another: nothing a column crosses into.
         for (a, ra) in stairs {
@@ -114,12 +114,13 @@ func displayChecks() throws {
         XCTAssertFalse(arrangement.reconcile())
         XCTAssertEqual(arrangement.desk, desk)
         XCTAssertTrue(arrangement.isolated)
-        // A different session never trusts the stored desk: the staircase is ambiguous.
+        // A different session never trusts the stored desk. Not knowing the user's, it takes
+        // the displays for a row, so that the pointer can still cross.
         let stranger = DisplayArrangement(
             read: { stairs }, write: { _, _ in .success }, primary: { 1 }, stateURL: state, sessionID: "other")
         XCTAssertFalse(stranger.reconcile())
-        XCTAssertEqual(stranger.status, "ambiguous")
-        XCTAssertFalse(stranger.restore())
+        XCTAssertTrue(stranger.isolated && displaysAreReachable(stranger.desk))
+        XCTAssertTrue(stranger.restore())
         // The user rearranges while Kolom runs: the new arrangement is the desk.
         var swapped = desk
         swapped[2] = desk[3]
