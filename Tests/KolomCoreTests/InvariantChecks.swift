@@ -77,7 +77,7 @@ func invariantChecks() throws {
                         (spaces[key]?.windowIDs ?? []) + [id], defaultWidth: Double.random(in: 300...900, using: &rng))
                     spaces[key]?.reveal(id, viewportWidth: 1800)
                 case 2:  // A window closes; refresh reconciles every workspace against live windows.
-                    guard let id = any(Array(live)) else { break }
+                    guard let id = any(live.sorted()) else { break }
                     live.remove(id)
                     closed.insert(id)
                     for key in Array(spaces.keys) {
@@ -86,16 +86,16 @@ func invariantChecks() throws {
                     }
                     memory.prune(live: live)
                 case 3, 4:  // Drag or palette move within a display.
-                    guard let source = any(Array(live)), let key = display(of: source),
+                    guard let source = any(live.sorted()), let key = display(of: source),
                         let target = any(spaces[key]!.windowIDs), let placement = any(Placement.allCases)
                     else { break }
                     label += " move \(source)->\(target) \(placement)"
                     _ = spaces[key]?.move(source, to: target, placement: placement)
                 case 5:  // Unstack.
-                    guard let id = any(Array(live)), let key = display(of: id) else { break }
+                    guard let id = any(live.sorted()), let key = display(of: id) else { break }
                     spaces[key]?.extract(id)
                 case 6:  // Width and height drags, including absurd values.
-                    guard let id = any(Array(live)), let key = display(of: id) else { break }
+                    guard let id = any(live.sorted()), let key = display(of: id) else { break }
                     spaces[key]?.setWidth(id, any([Double.random(in: -100...20000, using: &rng), .nan, .infinity])!)
                     spaces[key]?.setHeight(
                         id, height: Double.random(in: -50...3000, using: &rng), availableHeight: 1000)
@@ -130,7 +130,7 @@ func invariantChecks() throws {
                     connected = Set(physical)
                     memory.reconnect(workspaces: &spaces, connected: physical, primary: "P", live: live)
                 case 14:  // A window moves to another connected display (titlebar drag or menu).
-                    guard let id = any(Array(live)), let from = display(of: id),
+                    guard let id = any(live.sorted()), let from = display(of: id),
                         let to = any(keys().filter { $0 != from }), let before = spaces[from],
                         let tile = spaces[from]?.remove(id)
                     else { break }

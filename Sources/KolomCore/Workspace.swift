@@ -102,7 +102,8 @@ public struct Workspace: Codable, Equatable {
             offset = new[last]
             return
         }
-        offset = before.offset + new[next] - old[first]
+        // The view can start in the gap before that column, which the first one does not have.
+        offset = max(0, before.offset + new[next] - old[first])
     }
     @discardableResult public mutating func remove(_ id: String) -> Tile? {
         guard let c = columnIndex(id), let t = columns[c].tiles.firstIndex(where: { $0.id == id }) else { return nil }

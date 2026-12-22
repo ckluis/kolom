@@ -345,7 +345,25 @@ final class SmokeTest {
         }), let handle = delegate.resizePanels["width-" + column.id.uuidString]?.contentView as? ResizeHandle
         else { return "no handle to try" }
         guard handle.value?() == column.width else { return "the handle reports another width" }
-        return checkGaps()
+        return checkFrozenCards() ?? checkGaps()
+    }
+    /// An app that stops answering has a card in each of its places in view, and none after.
+    private func checkFrozenCards() -> String? {
+        model.frozenApps = [getpid()]
+        delegate.syncStripPanels()
+        let places = model.displays.reduce(0) { sum, d in
+            let area = model.viewport(d)
+            return sum + (model.workspaces[d.id]?.frames(in: area).values.filter {
+                frozenCardFrame($0, viewport: area) != nil
+            }.count ?? 0)
+        }
+        let shown = delegate.frozenPanels.values.filter(\.isVisible).count
+        let failed = render(delegate.frozenPanels.values.first, "frozen-card")
+        model.frozenApps = []
+        delegate.syncStripPanels()
+        guard places > 0, shown == places else { return "\(shown) cards for \(places) frozen windows in view" }
+        guard delegate.frozenPanels.isEmpty else { return "a card stayed after the app answered" }
+        return failed
     }
     private static func processorTime() -> Double {
         var usage = rusage()

@@ -111,5 +111,45 @@ func spaceStripChecks() throws {
     XCTAssertEqual(desk.update(["pm": S(current: 1, ordered: [1])], workspaces: &alone), ["pm"])
     XCTAssertEqual(alone["pm"]?.windowIDs, ["cmux", "text"])
     XCTAssertEqual(alone["pm"]?.columns.first?.width, 838)
+    // On several desktops at once (2026-12-22: Claude's window came back last and at 640 points).
+    var both = SpaceStrips()
+    let one = ["pm": S(current: 1, ordered: [1, 196, 215])], two = ["pm": S(current: 215, ordered: [1, 196, 215])]
+    let screenful = ["pm": S(current: 196, ordered: [1, 196, 215])]
+    both.start(one)
+    var desktop = ["pm": Workspace(columns: [Column(width: 1738, tiles: [Tile("claude")]), Column(width: 640, tiles: [Tile("text")])], focus: "text")]
+    // Past a full-screen Space it is on neither desktop shown, whichever is named first.
+    both.update(screenful, workspaces: &desktop)
+    XCTAssertTrue(both.wait("claude", on: [215, 1]))
+    XCTAssertEqual(both.stashed["pm"]?[1]?.windowIDs, ["claude", "text"])
+    XCTAssertTrue(both.stashed["pm"]?[215] == nil)
+    both.update(two, workspaces: &desktop)
+    XCTAssertFalse(both.wait("claude", on: [1, 215]))
+    both.claim(["claude"], alsoOn: ["claude": [1, 215]])
+    desktop["pm"]!.reconcile(["claude"], defaultWidth: 640)
+    both.update(one, workspaces: &desktop)
+    XCTAssertEqual(desktop["pm"]?.windowIDs, ["claude", "text"])
+    XCTAssertEqual(desktop["pm"]?.columns.first?.width, 1738)
+    XCTAssertEqual(both.stashed["pm"]?[215]?.windowIDs, ["claude"])  // and its own place there
+    both.claim(["claude"])  // back to one desktop only
+    XCTAssertTrue(both.stashed["pm"] == nil)
+    // Kolom starts on the second desktop (2026-12-22: the first one's order and widths were lost).
+    var restarted = SpaceStrips()
+    restarted.start(one)
+    var kept = ["pm": strip(["a", "b", "c"])]
+    restarted.update(two, workspaces: &kept)
+    restarted = try JSONDecoder().decode(SpaceStrips.self, from: JSONEncoder().encode(restarted))
+    restarted.start(two)
+    restarted.dropClosed(known: ["b"]) { $0 == "a" }  // "c" closed meanwhile
+    XCTAssertEqual(restarted.stashed["pm"]?[1]?.windowIDs, ["a", "b"])
+    // Kolom quits on the second desktop and starts on the first: each keeps its own strip.
+    do {
+        var elsewhere = try JSONDecoder().decode(SpaceStrips.self, from: JSONEncoder().encode(restarted))
+        var saved = ["pm": strip(["second"])]
+        XCTAssertEqual(elsewhere.start(one, workspaces: &saved), ["pm"])
+        XCTAssertEqual(saved["pm"]?.windowIDs, ["a", "b"])
+        XCTAssertEqual(elsewhere.stashed["pm"]?[215]?.windowIDs, ["second"])
+        XCTAssertEqual(elsewhere.start(one, workspaces: &saved), [])
+        XCTAssertEqual(saved["pm"]?.windowIDs, ["a", "b"])
+    }
     print("PASS: each display's Spaces keep their own strips, swap on a switch, follow renumbering and let moved windows go")
 }

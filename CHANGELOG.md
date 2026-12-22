@@ -1,3 +1,9 @@
+## 0.2.39 — 2026-12-22
+
+- **A window on several desktops keeps a place on each.** One that shows on all desktops of a display joined the strip of the desktop you switched to, and came back at the end of its own at the standard width.
+- **Restarting or updating Kolom on one desktop keeps the strips of the others.** Their order and widths were lost.
+- **An app that stops answering says so.** macOS pauses apps when memory runs out, and Kolom cannot move their windows: their place in the strip was just empty. After 10 seconds a card there now names the app and offers to resume it, which closes nothing.
+
 ## 0.2.38 — 2026-12-22
 
 - **The mouse can no longer get stuck on one display.** Kolom keeps displays corner to corner while it manages windows, and carries the pointer across. macOS could bring them back that way after a reconnect, when Kolom no longer knew how you had arranged them, and quitting did not help. Kolom now remembers your arrangement for each set of monitors for good, always gives the pointer a way across, and puts such leftovers right on pause and quit.

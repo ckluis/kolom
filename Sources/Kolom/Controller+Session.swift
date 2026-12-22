@@ -78,7 +78,8 @@ extension KolomController {
         if let shown = Spaces.shown() {
             // "Main" and displays not connected are no place for a strip.
             let live = Set(realDisplays().map(\.id))
-            strips.start(shown.filter { live.contains($0.key) })
+            let swapped = strips.start(shown.filter { live.contains($0.key) }, workspaces: &workspaces)
+            if !swapped.isEmpty { holdSavedWindows() }
             record("space", ["started": strips.shown.mapValues { Int($0) }, "waiting": strips.elsewhere.count])
         } else {
             strips.reset()

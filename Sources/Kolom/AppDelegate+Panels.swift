@@ -56,6 +56,8 @@ extension AppDelegate {
             stripInput.stop()
             resizePanels.values.forEach { $0.close() }
             resizePanels = [:]
+            frozenPanels.values.forEach { $0.close() }
+            frozenPanels = [:]
             registered = false
             syncHotkeys()
             railPanels.values.forEach { $0.close() }
@@ -125,6 +127,38 @@ extension AppDelegate {
             }
         }
         syncResizeHandles(raise: raise)
+        syncFrozenCards(raise: raise)
+    }
+    /// A card where a window of an app that stopped answering would be: that window cannot
+    /// be moved there, and its place would look empty.
+    func syncFrozenCards(raise: Bool) {
+        var needed = Set<String>()
+        let top = NSScreen.screens.first?.frame.maxY ?? 0
+        if !model.frozenApps.isEmpty {
+            for d in model.displays {
+                let area = model.viewport(d)
+                for (id, rect) in model.workspaces[d.id]?.frames(in: area) ?? [:] {
+                    guard let window = model.windows[id], model.frozenApps.contains(window.pid),
+                        let frame = frozenCardFrame(rect, viewport: area)
+                    else { continue }
+                    needed.insert(id)
+                    let panel = frozenPanels[id] ?? makePanel()
+                    if frozenPanels[id] == nil {
+                        let pid = window.pid
+                        panel.contentView = NSHostingView(
+                            rootView: FrozenCard(name: window.appName, icon: window.icon) { [weak model] in
+                                model?.wake(pid)
+                            })
+                    }
+                    place(panel, NSRect(x: frame.minX, y: top - frame.maxY, width: frame.width, height: frame.height))
+                    if raise || !panel.isVisible { panel.orderFrontRegardless() }
+                    frozenPanels[id] = panel
+                }
+            }
+        }
+        for id in Array(frozenPanels.keys) where !needed.contains(id) {
+            frozenPanels.removeValue(forKey: id)?.close()
+        }
     }
     /// Moves a panel only if it is elsewhere, and redraws it only for a new size.
     private func place(_ panel: NSPanel, _ frame: NSRect) {

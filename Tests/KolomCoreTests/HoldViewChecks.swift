@@ -33,6 +33,10 @@ func holdViewChecks() throws {
     XCTAssertEqual(back.windowIDs, ["a", "b", "c", "d"])
     XCTAssertEqual(back.offset, before.offset)
 
+    // The view starts in the gap before "b", which then becomes the first column.
+    before.offset = step - 1
+    XCTAssertEqual(after(["b", "c", "d"]).offset, 0)
+
     // At the desktop past the end, it stays the desktop.
     before.offset = 4 * step
     XCTAssertEqual(after(["a", "c", "d"]).offset, 3 * step)

@@ -273,6 +273,25 @@ final class KolomController: ObservableObject {
     /// Managing and not waiting to judge a Space change: input may move or focus windows.
     var acting: Bool { managing && !spaceChangeDeferred }
     var absence = AbsenceTracker()
+    var silence = SilenceTracker()
+    /// Apps that stopped answering; a card in their windows' places says so.
+    @Published var frozenApps: Set<pid_t> = []
+    /// Resumes an app macOS paused. It does nothing to one that is running.
+    func wake(_ pid: pid_t) {
+        record("wake", ["pid": Int(pid)])
+        kill(pid, SIGCONT)
+        silence.reset()
+        frozenApps.remove(pid)
+        layoutChanged?()
+        scheduleRefresh()
+    }
+    private func noteFrozenApps() {
+        let frozen = silence.frozen(silent: bridge.unresponsivePIDs, now: Date().timeIntervalSinceReferenceDate)
+        guard frozen != frozenApps else { return }
+        record("frozen", ["apps": frozen.compactMap { NSRunningApplication(processIdentifier: $0)?.bundleIdentifier }])
+        frozenApps = frozen
+        layoutChanged?()
+    }
     /// Managed windows kept in the layout although this pass did not list them.
     var absentWindows: Set<String> = []
     /// The temporary display staircase and the pointer routing that keeps crossings on the desk.
@@ -363,7 +382,10 @@ final class KolomController: ObservableObject {
     func refresh(force: Bool = false) {
         // While asleep, locked or switched away, Accessibility and even the
         // permission check can fail transiently; do not treat that as revocation.
-        if enabled && suspension == .sessionInactive { return }
+        if enabled && suspension == .sessionInactive {
+            silence.reset()
+            return
+        }
         guard enabled, bridge.trusted else {
             if enabled {
                 pauseReason = "Accessibility access was removed"
@@ -394,6 +416,7 @@ final class KolomController: ObservableObject {
         }
         // An app that answers again missed the moves skipped while it was busy.
         let recovered = wasUnresponsive.subtracting(bridge.unresponsivePIDs)
+        noteFrozenApps()
         // A window is closed when the WindowServer no longer has it. Accessibility alone
         // reported every window closed as the screen locked (2026-11-09 15:28), which
         // dropped them all and lost cmux's home display across a KVM switch.
@@ -411,13 +434,18 @@ final class KolomController: ObservableObject {
         // windows while they are on a Space not shown; placing one made macOS switch
         // back to its Space (0.2.16, the LG returned to its first Space within a second).
         var offSpace: Set<String> = []
+        // Windows on a Space shown and on others too, such as one assigned to all desktops.
+        var shared: [String: Set<UInt64>] = [:]
         if !strips.isEmpty {
             var seen: Set<String> = []
             for w in discovered + Array(retained.values) where w.pid != getpid() && seen.insert(w.id).inserted {
                 guard let number = windowServerNumber(fromID: w.id, pid: w.pid),
-                    let spaces = Spaces.spaces(ofWindow: number), let space = spaces.first,
-                    !spaces.contains(where: strips.isShown), strips.wait(w.id, on: space)
+                    let spaces = Spaces.spaces(ofWindow: number)
                 else { continue }
+                if spaces.count > 1, discoveredIDs.contains(w.id), spaces.contains(where: strips.isShown) {
+                    shared[w.id] = Set(spaces)
+                }
+                guard strips.wait(w.id, on: spaces) else { continue }
                 offSpace.insert(w.id)
                 // It left the strip on screen (Mission Control): it is no longer laid out there.
                 for key in Array(workspaces.keys) where workspaces[key]?.windowIDs.contains(w.id) == true {
@@ -426,8 +454,8 @@ final class KolomController: ObservableObject {
             }
         }
         // Listed and on a Space shown: such a window leaves any waiting strip.
-        strips.claim(discoveredIDs.subtracting(offSpace))
-        let waiting = strips.elsewhere
+        strips.claim(discoveredIDs.subtracting(offSpace), alsoOn: shared)
+        let waiting = strips.elsewhere.subtracting(shared.keys)
         // Windows missing from this pass keep their column for a grace period,
         // or while in native full screen; closed windows are dropped.
         let previouslyAbsent = absentWindows
@@ -448,7 +476,13 @@ final class KolomController: ObservableObject {
             hidden: outOfView.union(away).union(waiting).union(
                 retained.values.filter { bridge.unresponsivePIDs.contains($0.pid) }.map(\.id)), isAlive: isOpen)
         // Waiting windows that closed leave their strips.
-        strips.drop(waiting.subtracting(fresh.keys))
+        strips.dropClosed(known: Set(fresh.keys)) { id in
+            guard let pid = id.split(separator: ":").first.flatMap({ Int32($0) }),
+                NSRunningApplication(processIdentifier: pid) != nil,
+                let number = windowServerNumber(fromID: id, pid: pid)
+            else { return false }
+            return serverWindows.contains(number)
+        }
         absentWindows = Set(fresh.keys).subtracting(discoveredIDs)
         for (id, window) in retained where fresh[id] == nil && NSRunningApplication(processIdentifier: window.pid) != nil {
             let reason =

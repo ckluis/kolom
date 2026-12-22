@@ -49,16 +49,19 @@ public struct SpaceStrips: Codable, Equatable {
     }
 
     /// Starts from what each display shows; strips kept from before (a restart)
-    /// stay for Spaces that still exist.
-    public mutating func start(_ current: [String: Shown]) {
-        connected = Set(current.keys)
-        for (display, now) in current {
-            renumber(display, to: now)
-            shown[display] = now.current
-            order[display] = now.ordered
-            stashed[display]?[now.current] = nil
-        }
+    /// stay for Spaces that still exist. The strips in `workspaces` are of the Spaces shown
+    /// when they were saved: a display that shows another one now gets that one's.
+    @discardableResult
+    public mutating func start(_ current: [String: Shown], workspaces: inout [String: Workspace]) -> Set<String> {
+        let swapped = update(current, workspaces: &workspaces)
+        for (display, now) in current { stashed[display]?[now.current] = nil }
         prune()
+        return swapped
+    }
+    /// With no strips on screen yet.
+    public mutating func start(_ current: [String: Shown]) {
+        var none: [String: Workspace] = [:]
+        start(current, workspaces: &none)
     }
 
     /// Brings strips up to date with the Spaces shown. For each display whose Space
@@ -120,26 +123,31 @@ public struct SpaceStrips: Codable, Equatable {
         shown.contains { connected.contains($0.key) && $0.value == space }
     }
 
-    /// Puts a window that the WindowServer says is on a Space not shown into that
-    /// Space's waiting strip (as its own column, unless it is already there), taking
-    /// it out of any other strip. Returns false when the Space is shown or unknown.
+    /// Puts a window that the WindowServer says is on Spaces not shown into the waiting strip
+    /// of the first (as its own column), unless one of them already has it, and takes it out of
+    /// strips of Spaces it is not on. Returns false when a Space is shown or none is known.
     @discardableResult
-    public mutating func wait(_ id: String, on space: UInt64) -> Bool {
-        guard !isShown(space), let display = display(of: space) else { return false }
-        if stashed[display]?[space]?.windowIDs.contains(id) == true { return true }
-        claim([id])
-        var strip = stashed[display]?[space] ?? Workspace()
+    public mutating func wait(_ id: String, on spaces: [UInt64]) -> Bool {
+        guard !spaces.contains(where: isShown) else { return false }
+        let places = spaces.compactMap { space in display(of: space).map { (display: $0, space: space) } }
+        guard let first = places.first else { return false }
+        claim([id], alsoOn: [id: Set(spaces)])
+        if places.contains(where: { stashed[$0.display]?[$0.space]?.windowIDs.contains(id) == true }) { return true }
+        var strip = stashed[first.display]?[first.space] ?? Workspace()
         strip.reconcile(strip.windowIDs + [id], defaultWidth: 640)
-        stashed[display, default: [:]][space] = strip
+        stashed[first.display, default: [:]][first.space] = strip
         return true
     }
+    @discardableResult
+    public mutating func wait(_ id: String, on space: UInt64) -> Bool { wait(id, on: [space]) }
 
     /// Windows on a Space shown leave any waiting strip (a window moved there with
-    /// Mission Control joins the strip it is in now).
-    public mutating func claim(_ listed: Set<String>) {
+    /// Mission Control joins the strip it is in now), except those of other Spaces they are
+    /// on as well: a window on every desktop has its own place on each.
+    public mutating func claim(_ listed: Set<String>, alsoOn shared: [String: Set<UInt64>] = [:]) {
         for (display, strips) in stashed {
             for (space, strip) in strips {
-                let gone = Set(strip.windowIDs).intersection(listed)
+                let gone = Set(strip.windowIDs).intersection(listed).filter { shared[$0]?.contains(space) != true }
                 guard !gone.isEmpty else { continue }
                 var kept = strip
                 for id in gone { kept.remove(id) }
@@ -149,8 +157,11 @@ public struct SpaceStrips: Codable, Equatable {
         prune()
     }
 
-    /// Windows that closed leave their waiting strips.
-    public mutating func drop(_ closed: Set<String>) { claim(closed) }
+    /// Windows that closed leave their waiting strips. `known` are open. Of the others Kolom may
+    /// know nothing yet: after a start it has seen only the windows on Spaces shown.
+    public mutating func dropClosed(known: Set<String>, isOpen: (String) -> Bool) {
+        claim(elsewhere.subtracting(known).filter { !isOpen($0) })
+    }
 
     public mutating func reset() { self = SpaceStrips() }
 

@@ -65,6 +65,21 @@ func presenceChecks() throws {
         XCTAssertEqual(space.columns.map { $0.tiles.map(\.id) }, [["a", "b", "c"], ["d"], ["e"]])
         XCTAssertEqual(space.columns.map(\.id), columnIDs)
     }
+    // An app that does not answer is reported after a while, and no longer once it does.
+    var silence = SilenceTracker()
+    XCTAssertEqual(silence.frozen(silent: [7], now: 100), [])
+    XCTAssertEqual(silence.frozen(silent: [7, 8], now: 109), [])
+    XCTAssertEqual(silence.frozen(silent: [7, 8], now: 110), [7])
+    XCTAssertEqual(silence.frozen(silent: [8], now: 119), [8])
+    XCTAssertEqual(silence.frozen(silent: [7], now: 120), [])
+    silence.reset()
+    XCTAssertEqual(silence.frozen(silent: [7], now: 140), [])
+    let view = CGRect(x: 64, y: 46, width: 1840, height: 1018)
+    XCTAssertEqual(
+        frozenCardFrame(CGRect(x: 64, y: 46, width: 838, height: 1018), viewport: view),
+        CGRect(x: 323, y: 467, width: 320, height: 176))
+    XCTAssertTrue(frozenCardFrame(CGRect(x: -600, y: 46, width: 838, height: 1018), viewport: view) == nil)
+    XCTAssertTrue(frozenCardFrame(CGRect(x: 2000, y: 46, width: 838, height: 1018), viewport: view) == nil)
     print("PASS: saved windows keep their place and stacks while Kolom starts; quit apps and closed windows are dropped")
 
 }
