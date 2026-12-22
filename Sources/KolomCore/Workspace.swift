@@ -33,15 +33,15 @@ public struct WindowSlot: Equatable {
     public var columnMates: [String]
     /// Its place in that column.
     public var stackIndex: Int
-    /// The first window of the column to its left and to its right, if any.
-    public var leftNeighbor: String?
-    public var rightNeighbor: String?
+    /// The windows in the columns to its left and to its right, nearest column first.
+    public var left: [String]
+    public var right: [String]
     public var width: Double
-    public init(columnMates: [String], stackIndex: Int, leftNeighbor: String?, rightNeighbor: String?, width: Double) {
+    public init(columnMates: [String], stackIndex: Int, left: [String], right: [String], width: Double) {
         self.columnMates = columnMates
         self.stackIndex = stackIndex
-        self.leftNeighbor = leftNeighbor
-        self.rightNeighbor = rightNeighbor
+        self.left = left
+        self.right = right
         self.width = width
     }
 }
@@ -132,8 +132,34 @@ public struct Workspace: Codable, Equatable {
         guard let c = columnIndex(id), let t = columns[c].tiles.firstIndex(where: { $0.id == id }) else { return nil }
         return WindowSlot(
             columnMates: columns[c].tiles.map(\.id).filter { $0 != id }, stackIndex: t,
-            leftNeighbor: c > 0 ? columns[c - 1].tiles.first?.id : nil,
-            rightNeighbor: c + 1 < columns.count ? columns[c + 1].tiles.first?.id : nil, width: columns[c].width)
+            left: columns[..<c].reversed().flatMap { $0.tiles.map(\.id) },
+            right: columns[(c + 1)...].flatMap { $0.tiles.map(\.id) }, width: columns[c].width)
+    }
+    /// Its place counting the windows that are away too (`away`, the last to leave first), so
+    /// that several that leave one after another find their order again, whichever is back first.
+    public func slot(of id: String, away: [(id: String, slot: WindowSlot)]) -> WindowSlot? {
+        var full = self
+        for entry in away where full.columnIndex(entry.id) == nil { full.restore(entry.id, to: entry.slot) }
+        return full.slot(of: id)
+    }
+
+    /// Puts back windows that returned together (already added somewhere): all are taken out
+    /// first, so that none goes by a place another has not really got. Returns those placed;
+    /// the rest stay where they were added.
+    @discardableResult public mutating func restore(_ entries: [(id: String, slot: WindowSlot)]) -> Set<String> {
+        var candidates = entries
+        while !candidates.isEmpty {
+            var trial = self
+            for entry in candidates { trial.remove(entry.id) }
+            let failed = candidates.filter { !trial.restore($0.id, to: $0.slot) }.map(\.id)
+            if failed.isEmpty {
+                trial.focus = focus
+                self = trial
+                break
+            }
+            candidates.removeAll { failed.contains($0.id) }
+        }
+        return Set(candidates.map(\.id))
     }
 
     /// Puts a returning window back: into its old column when a former mate is
@@ -152,11 +178,11 @@ public struct Workspace: Codable, Equatable {
                 columns[c].tiles.insert(tile, at: min(above, columns[c].tiles.count))
                 return true
             }
-            if let left = slot.leftNeighbor, let c = columnIndex(left) {
+            if let left = slot.left.first(where: { columnIndex($0) != nil }), let c = columnIndex(left) {
                 columns.insert(Column(width: slot.width, tiles: [Tile(id)]), at: c + 1)
                 return true
             }
-            if let right = slot.rightNeighbor, let c = columnIndex(right) {
+            if let right = slot.right.first(where: { columnIndex($0) != nil }), let c = columnIndex(right) {
                 columns.insert(Column(width: slot.width, tiles: [Tile(id)]), at: c)
                 return true
             }

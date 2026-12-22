@@ -279,6 +279,7 @@ final class KolomController: ObservableObject {
     lazy var arrangement = DisplayArrangement(
         read: { Self.displayFrames() }, write: { Self.configureDisplays($0, $1) }, primary: { CGMainDisplayID() },
         mirrored: { CGDisplayIsInMirrorSet($0) != 0 },
+        identify: { CGDisplayCreateUUIDFromDisplayID($0).map { CFUUIDCreateString(nil, $0.takeRetainedValue()) as String } },
         stateURL: storage.appendingPathComponent("display-arrangement.json"),
         sessionID: Self.loginSessionID())
     let pointerRouter = PointerRouter()
@@ -642,20 +643,20 @@ final class KolomController: ObservableObject {
             space.reconcile(
                 ids, defaultWidth: min(640, max(300, viewport(d).width * 0.55)),
                 viewportWidth: force ? nil : viewport(d).width)
+            let away = departed.filter { $0.value.display == d.id }.sorted { $0.value.time > $1.value.time }
+                .map { (id: $0.key, slot: $0.value.slot) }
             for id in before.windowIDs where !space.windowIDs.contains(id) {
-                if let slot = before.slot(of: id) { departed[id] = (d.id, slot, Date()) }
+                if let slot = before.slot(of: id, away: away) { departed[id] = (d.id, slot, Date()) }
             }
-            var returnedHere: Set<String> = []
-            for id in space.windowIDs where !before.windowIDs.contains(id) {
-                guard let entry = departed[id], entry.display == d.id else { continue }
-                departed[id] = nil
-                if Date().timeIntervalSince(entry.time) < Self.departedMemory, space.restore(id, to: entry.slot) {
-                    // Back where it was: not a new window, so the strip does not jump to it.
-                    returnedHere.insert(id)
+            // Back where they were: not new windows, so the strip does not jump to them.
+            let returning = space.windowIDs.filter { !before.windowIDs.contains($0) && departed[$0]?.display == d.id }
+            let returnedHere = space.restore(returning.map { (id: $0, slot: departed[$0]!.slot) })
+            for id in returning {
+                if returnedHere.contains(id), let time = departed[id]?.time {
                     logWindowEvent(
-                        "returned", id: id,
-                        detail: "back in its place after \(Int(Date().timeIntervalSince(entry.time))) s away")
+                        "returned", id: id, detail: "back in its place after \(Int(Date().timeIntervalSince(time))) s away")
                 }
+                departed[id] = nil
             }
             // The widths of a forced pass are being set anew, with their own place to scroll to.
             if !force { space.holdView(from: before) }
