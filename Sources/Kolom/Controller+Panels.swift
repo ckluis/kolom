@@ -51,7 +51,7 @@ extension KolomController {
         animation = nil
         let before = Dictionary(uniqueKeysWithValues: displays.map { ($0.id, viewport($0).width) })
         StripGap.use(gap)
-        UserDefaults.standard.set(gap.rawValue, forKey: Self.gapKey)
+        if !SmokeMode.active { UserDefaults.standard.set(gap.rawValue, forKey: Self.gapKey) }
         let after = Dictionary(uniqueKeysWithValues: displays.map { ($0.id, viewport($0).width) })
         func change(_ display: String, _ space: inout Workspace) {
             guard let before = before[display], let after = after[display] else { return }

@@ -237,6 +237,41 @@ final class SmokeTest {
         panel.isReleasedWhenClosed = false
         return render(panel, "guide-moves")
     }
+    /// Changes the gaps of the made-up strips: columns keep their share, and the handles
+    /// between stacked windows stay in the gap. Nothing is saved.
+    private func checkGaps() -> String? {
+        let used = StripGap.current
+        let widths = model.workspaces.mapValues { $0.columns.map(\.width) }
+        defer { model.setGap(used) }
+        for gap in StripGap.allCases {
+            model.setGap(gap)
+            delegate.syncStripPanels()
+            for d in model.displays {
+                guard let space = model.workspaces[d.id] else { return "no strip" }
+                let area = model.viewport(d)
+                guard area.minY == d.frame.minY + gap.rawValue else { return "\(gap.name): margin is \(area.minY - d.frame.minY)" }
+                let frames = space.frames(in: area)
+                let top = Double(NSScreen.screens.first?.frame.maxY ?? 0)
+                for column in space.columns {
+                    for (upper, lower) in zip(column.tiles, column.tiles.dropFirst()) {
+                        guard let a = frames[upper.id], let b = frames[lower.id], abs(b.minY - a.maxY - gap.rawValue) < 0.5
+                        else { return "\(gap.name): stacked windows are not \(gap.rawValue) apart" }
+                        guard let handle = delegate.resizePanels["height-" + column.id.uuidString + upper.id]?.frame else {
+                            continue  // out of view
+                        }
+                        guard abs(top - handle.midY - (a.maxY + b.minY) / 2) < 1 else {
+                            return "\(gap.name): a handle is not in its gap"
+                        }
+                    }
+                }
+            }
+        }
+        model.setGap(used)
+        let same = model.workspaces.allSatisfy { id, space in
+            zip(space.columns, widths[id] ?? []).allSatisfy { abs($0.width - $1) < 0.01 }
+        }
+        return same ? nil : "columns did not return to their widths"
+    }
     private static var screenIsLocked: Bool {
         (CGSessionCopyCurrentDictionary() as? [String: Any])?["CGSSessionScreenIsLocked"] as? Bool == true
     }
@@ -310,7 +345,7 @@ final class SmokeTest {
         }), let handle = delegate.resizePanels["width-" + column.id.uuidString]?.contentView as? ResizeHandle
         else { return "no handle to try" }
         guard handle.value?() == column.width else { return "the handle reports another width" }
-        return nil
+        return checkGaps()
     }
     private static func processorTime() -> Double {
         var usage = rusage()
