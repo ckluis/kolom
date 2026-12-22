@@ -6,6 +6,7 @@
 - **A display that comes back shows what it showed before.** It started at the beginning of its strip, and the display that had looked after its windows could be left on an empty desktop.
 - **A start that sees no windows keeps your layout.** Now and then macOS lists none for a while. Kolom waited 15 seconds, then took every window for a new one, and widths and order were lost.
 - **Choose the gaps between windows**: narrow (8 points), standard (16) or wide (24), in the menu bar menu or the guide under **Displays**. Columns keep their share of the screen, so two halves still fill it exactly.
+- **For contributors:** a check that GitHub had no free Mac for is started again, twice at most. Checks that ran and failed stay red.
 
 ## 0.2.37 — 2026-12-22
 
