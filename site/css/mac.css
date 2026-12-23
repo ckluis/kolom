@@ -274,6 +274,12 @@
 .ask-in::placeholder { color: rgba(255,255,255,.4); }
 .ask-badge { display: inline-flex; gap: 7px; align-items: center; font: 600 12.5px var(--sans); color: rgba(255,255,255,.75); padding: 7px 12px; border-radius: 99px; background: rgba(255,255,255,.08); white-space: nowrap; }
 .ask-badge svg { width: 13px; height: 13px; }
+.ask-mic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: rgba(255,255,255,.5); flex: none; }
+.ask-mic svg { width: 24px; height: 24px; }
+.scene.ask-hear .ask-mic { color: #ff6b5e; background: rgba(255,107,94,.16); animation: hear 1.4s ease-in-out infinite; }
+.scene.ask-hear .ask-mic .off { display: none; }
+@keyframes hear { 50% { box-shadow: 0 0 0 9px rgba(255,107,94,.12); } }
+.ask-yes { height: 30px; padding: 0 14px; border-radius: 99px; font: 650 15px var(--sans); color: #10120e; background: var(--lime); }
 .ask-chips { display: flex; gap: 8px; margin-top: 12px; padding-left: 8px; transition: opacity .25s; }
 .ask-chips button { height: 36px; padding: 0 15px; border-radius: 18px; font-size: 15px; font-weight: 500; color: #fff; background: rgba(38,40,36,.95); backdrop-filter: blur(30px); -webkit-backdrop-filter: blur(30px); box-shadow: 0 0 0 1px rgba(255,255,255,.13), 0 10px 30px -8px rgba(0,0,0,.5); transition: background .2s, color .2s; }
 .ask-chips button:hover, .ask-chips button.hot { background: var(--lime); color: #10120e; }
