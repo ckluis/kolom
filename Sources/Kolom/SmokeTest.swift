@@ -37,6 +37,7 @@ final class SmokeTest {
     /// Processor time the strip's own panels took per frame of a scroll.
     private var frameCost: Double?
     private var tree: URL { output.appendingPathComponent("tree", isDirectory: true) }
+    private var reading: MacReading?
     /// Each display's desktop picture when the run began; a smoke run must leave them be.
     private var desktops: [String: String] = [:]
 
@@ -160,6 +161,20 @@ final class SmokeTest {
                     let rendered = self.render(self.delegate.askPanel, "ask")
                     self.delegate.askModel?.dismiss()
                     return self.delegate.askPanel == nil ? rendered : "it stayed open"
+                }),
+            Step(
+                name: "asking why the Mac is slow measures its apps", timeout: 20,
+                action: { MacCheckup.read(stopped: []) { self.reading = $0 } }, done: { self.reading != nil },
+                check: {
+                    guard let reading = self.reading, reading.memory > 0, reading.apps.contains(where: { $0.memory > 1e7 }) else {
+                        return "no measurements"
+                    }
+                    guard reading.apps.contains(where: { $0.processor > 0 }) else { return "no processor use in any app" }
+                    let (text, quit) = macAnswer(.memory, reading)
+                    if let quit, !AppDelegate.quittableApps().contains(where: { $0.localizedName == quit }) { return "offers \(quit), which is no open app" }
+                    // Counts only: app names stay out of the log.
+                    print("smoke: measured \(reading.apps.count) apps, answer of \(text.count) characters, offer: \(quit != nil)")
+                    return nil
                 }),
             Step(
                 name: "shortcuts are recorded, refused and switched off", timeout: 5, action: {}, done: { true },
@@ -355,7 +370,7 @@ final class SmokeTest {
         }), let handle = delegate.resizePanels["width-" + column.id.uuidString]?.contentView as? ResizeHandle
         else { return "no handle to try" }
         guard handle.value?() == column.width else { return "the handle reports another width" }
-        return checkFrozenCards() ?? checkGaps() ?? checkAsk()
+        return checkFrozenCards() ?? checkGaps() ?? checkAsk() ?? checkSetups()
     }
     /// An app that stops answering has a card in each of its places in view, and none after.
     private func checkFrozenCards() -> String? {
@@ -406,6 +421,82 @@ final class SmokeTest {
         ] {
             let said = ask(text)
             guard said == answer, order() == expected else { return "ask “\(text)”: \(said) · \(order())" }
+        }
+        return nil
+    }
+    /// Undo, saved setups and titles, on the same made-up strips.
+    private func checkSetups() -> String? {
+        guard let d = model.displays.first, let start = model.workspaces[d.id] else { return "setups: no strip" }
+        defer { model.history.reset() }
+        func same(_ other: Workspace) -> Bool { model.workspaces[d.id]?.sameLayout(as: other) == true }
+        func undo(redo: Bool = false) -> String? {
+            if case .done = model.undoLayout(redo: redo) { return nil }
+            return "undo was refused"
+        }
+        // Everything done to the strip so far, one by one, back to the beginning.
+        let ids = start.columns.map { $0.tiles[0].id }
+        model.history.reset()
+        var steps: [Workspace] = [start]
+        func did(_ work: () -> Void) {
+            work()
+            // Some of these have nothing to do in this strip; those are no step to undo.
+            if let now = model.workspaces[d.id], !now.sameLayout(as: steps.last!) { steps.append(now) }
+        }
+        did { model.carry(ids[0], .right) }
+        did { model.resizeColumn(ids[1], .share(.half)) }
+        did { model.move(ids[3], to: ids[0], placement: .below) }
+        did { model.unstack(ids[3]) }
+        did {
+            model.beginResize()
+            for width in [500.0, 520, 543] { model.width(ids[3], width, reveal: false) }
+            model.endResize()
+        }
+        guard steps.count >= 5 else { return "only \(steps.count - 1) changes were made" }
+        for step in steps.dropLast().reversed() {
+            if let problem = undo() { return problem }
+            guard same(step) else { return "undo did not lead one step back" }
+        }
+        guard case .refused = model.undoLayout() else { return "undo went past the beginning" }
+        for step in steps.dropFirst() {
+            if let problem = undo(redo: true) { return "again: \(problem)" }
+            guard same(step) else { return "redo did not lead one step on" }
+        }
+
+        var said = ""
+        func note(_ ok: Bool, _ message: String) { said = "\(ok) \(message)" }
+        let count = model.displays.reduce(0) { $0 + (model.workspaces[$1.id]?.windowIDs.count ?? 0) }
+        delegate.saveSetup("Smoke", done: note)
+        guard said.hasPrefix("true Saved “Smoke”: \(count) windows") else { return said }
+        let saved = model.workspaces
+        model.carry(ids[4], .left)
+        model.resizeColumn(ids[0], .share(.third))
+        if model.displays.count > 1 { model.transfer(ids[1], to: model.displays[1].id) }
+        delegate.showSetup("Smoke", done: note)
+        guard said == "true Set up “Smoke”" else { return said }
+        guard saved.allSatisfy({ model.workspaces[$0.key]?.sameLayout(as: $0.value) == true }) else { return "the setup is not as it was saved" }
+        if let problem = undo() { return "after a setup: \(problem)" }
+        guard !same(saved[d.id]!) else { return "undo left the setup" }
+        guard case .run(.save("Smoke", true)) = delegate.prepareAsk(.save(name: "smoke")) else { return "a second Smoke would not ask" }
+        guard case .run(.setUp("Smoke")) = delegate.prepareAsk(.setUp(name: "smoke")) else { return "smoke is not Smoke" }
+        guard case .explain = delegate.prepareAsk(.setUp(name: "Gaming")) else { return "an unknown setup was not explained" }
+        let mode = (try? FileManager.default.attributesOfItem(atPath: model.storage.appendingPathComponent("setups.json").path))?[.posixPermissions] as? Int
+        guard mode == 0o600 else { return "setups.json is readable by others" }
+        guard SetupStore(storage: model.storage, indexed: false).names == ["Smoke"] else { return "the setup was not kept" }
+        guard delegate.setups.delete("Smoke"), delegate.setups.names.isEmpty else { return "the setup was not deleted" }
+
+        // Titles: found, ambiguous, and named before closing.
+        model.windows[ids[0]]?.title = "Budget 2026"
+        model.windows[ids[1]]?.title = "Budget airlines"
+        func find(_ words: String, only: Bool = false) -> String {
+            var answer = "no answer"
+            delegate.findWindow(words, or: nil, waiting: false, only: only) { id, problem in answer = id ?? problem }
+            return answer
+        }
+        guard find("budget 2026") == ids[0] else { return "title: \(find("budget 2026"))" }
+        guard find("budget").contains("2 windows fit") else { return "two titles: \(find("budget"))" }
+        guard find("budget 2026", only: true).hasPrefix("No ") else { return "closing went by title without asking" }
+        guard case .run(.closeTitled(ids[0], "Budget 2026")) = delegate.prepareAsk(.closeWindow(app: "budget 2026")) else {
+            return "closing by title does not name the window"
         }
         return nil
     }

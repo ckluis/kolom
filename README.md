@@ -86,6 +86,10 @@ Press **⌥K** and say what you want:
 | `make this half the screen` · `make Safari wider` | resizes a column |
 | `move this window to screen 1` · `move Slack to screen 2` | moves a window to another screen |
 | `show the desktop` · `next column` | scrolls the strip |
+| `save this as Writing` · `set up Writing` | keeps an arrangement, and brings it back: apps, order, widths and screens |
+| `show the Kolom pull request` | finds a window by its title |
+| `why is my Mac slow?` · `which app uses the most memory?` | measures, answers, and can offer to quit one app |
+| `undo that` · `redo` | takes back the last move, resize or setup, or does it again |
 | `dark theme` · `undo that grid` · `pause` | does exactly that |
 
 Apple's on-device model (macOS 26 with Apple Intelligence) turns your sentence into one Kolom action, and Kolom checks it before anything runs:
@@ -94,6 +98,8 @@ Apple's on-device model (macOS 26 with Apple Intelligence) turns your sentence i
 - anything it isn't sure about gets an explanation instead of a guess.
 
 The bar listens as soon as it opens: say what you want, stop talking, and it runs. Start typing and the microphone closes; it also closes after 8 seconds of silence and when the bar does. Closing, quitting, pausing, undoing a grid and grids of more than 12 windows ask first when spoken: say yes or press Return. The microphone button turns listening off for good. macOS asks for the microphone the first time, and Apple's on-device speech model does the transcribing. If that model is not on your Mac yet, macOS downloads it from Apple once.
+
+Saved setups are also in the menu bar icon's menu and in Spotlight. For Siri, choose **Setups → Copy Link for Shortcuts** and paste it in a shortcut's Open URLs action; the shortcut's name is what you say.
 
 No speech or text leaves your Mac, and there's no account or subscription. On older macOS, Kolom works as usual and the bar explains what Ask Kolom needs.
 
@@ -111,6 +117,7 @@ Screens are numbered left to right as they stand on your desk; the bar shows the
 | ⌃⌥← / ⌃⌥→ | narrower / wider column: a third, half, two thirds, the whole screen, and the width you dragged |
 | ⌃⌥⇧← / ⌃⌥⇧→ | move the window along the strip, or out of its stack |
 | ⌃⌥⇧↑ / ⌃⌥⇧↓ | move it up or down its stack; on its own, stack it with the column beside it |
+| ⌃⌥Z | undo the last change to the layout |
 | ⌃⌥K | move the focused window: before, after, above, below, another display |
 | ⌥M | Kolom commands |
 

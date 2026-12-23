@@ -9,6 +9,9 @@ public func writtenRequest(_ text: String) -> AskAction? {
         .replacingOccurrences(of: polite, with: "", options: [.regularExpression, .caseInsensitive])
         .replacingOccurrences(of: #"[\s,]+please$"#, with: "", options: [.regularExpression, .caseInsensitive])
 
+    if let action = writtenUndo(request) ?? writtenSetup(request) { return action }
+    if let question = writtenMacQuestion(request) { return .check(question) }
+
     // Closing and hiding.
     if let found = groups(#"^(close|quit|exit|kill|shut down|hide)(?:\s+(.+))?$"#, request) {
         let hide = found[0].lowercased() == "hide"
@@ -25,6 +28,7 @@ public func writtenRequest(_ text: String) -> AskAction? {
     if let found = groups(#"^(?:swap|switch|trade)\s+(.+?)\s+(?:and|with|for)\s+(.+)$"#, request), !isThisWindow(found[1]) {
         return .reorder(app: subject(found[0]), .swap(app: appName(found[1])))
     }
+    if let app = writtenFind(request) { return .focus(app: app) }
     // A whole order.
     if let apps = writtenOrder(request) { return .order(apps: apps) }
 
@@ -60,7 +64,7 @@ public func writtenRequest(_ text: String) -> AskAction? {
 public func askSteps(_ text: String) -> [String] {
     // "Arrange Safari, then Notes" is one.
     if case .order = writtenRequest(text) { return [text] }
-    let verbs = "open|launch|close|quit|hide|focus|move|put|show|make|swap|stack|go to|undo|pause"
+    let verbs = "open|launch|close|quit|hide|focus|move|put|show|make|swap|stack|go to|undo|redo|pause|save|set up|find"
     return text.replacingOccurrences(
         of: #"[,.;]?\s*\b(and\s+)?(then|after that)\b[,]?|;|[,.]?\s+and\s+(?=("# + verbs + #")\b)|[,.]\s+(?=("# + verbs + #")\b)"#,
         with: "\n", options: [.regularExpression, .caseInsensitive]
@@ -73,6 +77,42 @@ public func resolvePronoun(_ step: String, app: String?) -> String {
     guard let app else { return step }
     return step.replacingOccurrences(
         of: #"\bit\b"#, with: NSRegularExpression.escapedTemplate(for: app), options: [.regularExpression, .caseInsensitive])
+}
+
+private func writtenUndo(_ request: String) -> AskAction? {
+    let last = #"(?:\s+(?:that|it|this|the change|(?:the |my |that )?(?:last|previous) (?:change|move|one|thing|step|resize)|(?:the|that) (?:move|resize|change)|what (?:i|you) (?:just )?did))?"#
+    if groups("^undo" + last + "$", request) != nil { return .undo }
+    if groups("^redo" + last + "$", request) != nil { return .redo }
+    if groups(#"^(?:put|move|take) (?:it|that|this|them|everything) back(?: (?:how|where|the way|to how) .+)?$"#, request) != nil { return .undo }
+    return nil
+}
+/// Saving, showing, listing and deleting setups. An empty name is asked about later.
+private func writtenSetup(_ request: String) -> AskAction? {
+    let kind = "(?:set ?-?up|layout|arrangement|workspace)"
+    if groups("^(?:what|which|list|show)\\b.*\\b" + kind + "s\\b", request) != nil { return .setups }
+    if let found = groups(
+        #"^(?:save|remember|store|keep)\s+(?:(?:this|these|it|that|everything|all|my|the|current|open|"# + kind + #"|windows?|apps|screens?|here)\s+)*(?:as|under|called|named)\s+(?:the\s+|my\s+)?(.+)$"#,
+        request)
+    { return .save(name: setupName(withoutKind(found[0], kind))) }
+    if groups("^(?:save|remember)(?: (?:this|these|my|the|current|" + kind + "|windows?))*$", request) != nil { return .save(name: "") }
+    if let found = groups("^(?:delete|forget|remove)\\s+(?:the\\s+|my\\s+)?(.+?)\\s+" + kind + "$", request) { return .forget(name: setupName(found[0])) }
+    if let found = groups(
+        "^(?:open|show|start|load|restore|use|go to|switch to|bring back|set up)\\s+(?:the\\s+|my\\s+)?(.+?)\\s+" + kind + "$", request)
+    { return .setUp(name: setupName(found[0])) }
+    if let found = groups(#"^set ?-?up\s+(?:the\s+|my\s+|for\s+)*(.+)$"#, request), writtenGridSize(request) == nil,
+        groups(#"\b(terminals?|grid|windows?)\b"#, found[0]) == nil
+    { return .setUp(name: setupName(found[0])) }
+    return nil
+}
+private func withoutKind(_ name: String, _ kind: String) -> String {
+    groups("^(.+?)\\s+" + kind + "$", name)?[0] ?? name
+}
+/// "Show the Kolom pull request". What belongs to Kolom itself is left to the model.
+private func writtenFind(_ request: String) -> String? {
+    guard let found = groups(#"^(?:show|find|focus|go to|switch to|jump to|bring up)(?:\s+me)?(?:\s+on)?\s+(.+)$"#, request) else { return nil }
+    let own = #"\b(desktop|columns?|screen|display|monitor|guide|help|performance|disk|theme|next|previous|back|forward|left|right|everything|all|and|how|why|what|which|light|dark|wallpaper)\b"#
+    guard !isThisWindow(found[0]), groups("(" + own + ")", found[0]) == nil else { return nil }
+    return appName(found[0])
 }
 
 /// The one app an action is about, for "it" in the next step.

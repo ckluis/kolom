@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         return KolomController(storage: SmokeMode.storage)
     }()
     var smokeTest: SmokeTest?
+    lazy var setups = SetupStore(storage: model.storage, indexed: !SmokeMode.active)
     let appearance = DesktopAppearance()
     var themeObserver: AnyCancellable?
     var permissionObserver: AnyCancellable?
@@ -95,6 +96,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             case .carryRight: inUse { self.model.carry($0, .right) }
             case .carryUp: inUse { self.model.carry($0, .up) }
             case .carryDown: inUse { self.model.carry($0, .down) }
+            case .undo: self.undoLayoutChange()
             case .focusWindow: if let number { self.model.focusOrdinal(number - 1) }
             }
         }
@@ -140,6 +142,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             smokeTest?.start()
             return
         }
+        _ = setups  // Spotlight lists them from the start.
         // First launch opens the guide, which walks through access itself.
         let firstLaunch = !UserDefaults.standard.bool(forKey: "guideShown")
         if firstLaunch {

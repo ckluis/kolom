@@ -3,7 +3,7 @@ import Foundation
 /// What a global shortcut can do, in the order the guide lists them.
 public enum ShortcutCommand: String, CaseIterable, Codable {
     case previousColumn, nextColumn, focusWindow, desktop, ask
-    case narrower, wider, carryLeft, carryRight, carryUp, carryDown, arrange, commands
+    case narrower, wider, carryLeft, carryRight, carryUp, carryDown, undo, arrange, commands
 
     public var title: String {
         switch self {
@@ -18,6 +18,7 @@ public enum ShortcutCommand: String, CaseIterable, Codable {
         case .carryRight: "move the window right, or out of its stack"
         case .carryUp: "move it up its stack; on its own, on top of the column beside it"
         case .carryDown: "move it down its stack; on its own, under the column beside it"
+        case .undo: "undo the last change to the layout"
         case .arrange: "move the focused window anywhere, by typing"
         case .commands: "Kolom commands"
         }
@@ -36,6 +37,7 @@ public enum ShortcutCommand: String, CaseIterable, Codable {
         case .carryRight: "moving a window right"
         case .carryUp: "moving a window up"
         case .carryDown: "moving a window down"
+        case .undo: "undo"
         case .arrange: "arranging a window"
         case .commands: "Kolom commands"
         }
@@ -53,6 +55,7 @@ public enum ShortcutCommand: String, CaseIterable, Codable {
         case .carryRight: KeyCombo(124, "→", [.control, .option, .shift])
         case .carryUp: KeyCombo(126, "↑", [.control, .option, .shift])
         case .carryDown: KeyCombo(125, "↓", [.control, .option, .shift])
+        case .undo: KeyCombo(6, "Z", [.control, .option])
         case .arrange: KeyCombo(40, "K", [.control, .option])
         case .commands: KeyCombo(46, "M", [.option])
         }

@@ -91,6 +91,11 @@ final class KolomController: ObservableObject {
     var geometryDiagnostics: [[String: Any]] = []
     var resizeDiagnostics: [[String: Any]] = []
     var agentBusy = false
+    /// Changes to the layout that can be taken back; see Controller+History.
+    var history = LayoutHistory()
+    var recordingChange = false
+    /// The strips as a handle's drag began.
+    var dragStart: [String: Workspace]?
     var lastGeometryObservation: [String: String] = [:]
     var lastApply = Date.distantPast
     /// The last snapshot written to live-state.json, and when.
@@ -516,6 +521,10 @@ final class KolomController: ObservableObject {
         if !force && Date().timeIntervalSince(lastApply) > 0.4 && Date() > scrollingUntil && displaysSettled {
             gesturePending = false
             geometryUndecided = nativeGesture.released(at: Date().timeIntervalSinceReferenceDate) != nil
+            let beforeGesture = gestureWindow == nil ? nil : workspaces
+            defer {
+                if let gestureWindow, let beforeGesture { noteChange("dragging \(appName(gestureWindow))", from: beforeGesture) }
+            }
             // Retained windows of busy apps carry stale frames; they are not readings.
             for w in found
             where w.pid != getpid() && !bridge.unresponsivePIDs.contains(w.pid)

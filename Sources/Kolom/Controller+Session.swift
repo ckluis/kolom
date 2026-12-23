@@ -118,6 +118,8 @@ extension KolomController {
         // A drag interrupted by the pause never delivers its mouse-up.
         interacting = false
         flushLayout()
+        history.reset()
+        dragStart = nil
         enabled = false
         pendingRefresh?.cancel()
         bridge.stopObserving()

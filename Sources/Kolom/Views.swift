@@ -253,6 +253,7 @@ struct CommandsView: View {
                         command("Separate from stack", "") { model.unstack(id) }
                         command("Narrower column", keys.text(.narrower)) { model.resizeColumn(id, .narrower) }
                         command("Wider column", keys.text(.wider)) { model.resizeColumn(id, .wider) }
+                        command("Undo", keys.text(.undo)) { model.undoLayout() }
                         Text("Shared column width").font(.system(size: 11)).padding(.top, 8)
                         Slider(
                             value: Binding(

@@ -42,6 +42,12 @@ Press Option K (global while Kolom manages windows) and say or type a request su
 
 It runs without the local agent opt-in because it is your own request, and it does not use the file channel. Grids it creates are recorded like agent grids, so an enabled agent session could undo or redo them; Ask Kolom's "undo that grid" only undoes grids made this session by Ask Kolom. No speech or text leaves the Mac. On macOS 13–15 or without Apple Intelligence the bar explains why it is unavailable.
 
+**Undo (0.2.41).** `LayoutHistory` keeps the strips a change touched as they were, up to 40 changes, until Kolom pauses or quits. Moves, sizes, drags and setups go through `undoable` or `noteChange` in `Controller+History.swift`. `rearranged` puts back only windows that are still there; windows opened since keep their place. A change made on a desktop that is not shown is refused until that desktop is shown again.
+
+**Saved setups (0.2.41).** `SavedSetup` holds, per display, the columns as shares of the width with each window's app and title. Showing one opens the missing apps, waits up to 15 seconds for their windows, then assigns windows by identity, by title, then by app. A display that is not connected is replaced by the one in the same place on the desk, else the main one. Apps on another desktop are named, not moved.
+
+**Links (0.2.41).** `kolom://setup/<name>`, `kolom://undo` and `kolom://ask?text=…` (fills in the bar only). Native Shortcuts actions need Xcode's App Intents metadata tool, which the Command Line Tools do not have, so an install from source uses links and Spotlight instead.
+
 ## Built-in guide
 
 The **?** button above the readings at the bottom of each rail toggles a guide beside the rail (sections Start, Ask, Moves, Displays, Agents, Help). It opens on first launch, from the menu-bar icon (**Kolom Guide…**) and from Help → Kolom Guide.
@@ -86,6 +92,7 @@ Kolom checks the system trust result and, when necessary, performs a read-only c
 | Option D | Animate to the uncovered desktop |
 | Option M | Toggle Kolom command sidebar |
 | Option K | Ask Kolom |
+| Control Option Z | Undo the last change to the layout (0.2.41) |
 | Control Option K | Open placement palette globally |
 | Control Option Left / Right | Narrower / wider column. The stops are a third, half, two thirds and the whole viewport (quarters too on wide displays), sized so that they fill it together with their gaps, plus the width last set by hand (0.2.32) |
 | Control Option Shift Left / Right | Trade places with the next column, or leave a stack on that side. In a grid, windows trade places and the grid keeps its shape (0.2.35) |

@@ -21,6 +21,16 @@ public enum AskAction: Equatable {
     case hide(apps: [String])
     case theme(String)
     case undoGrid, pause, guide, performance
+    /// The last change to the layout, back and forth.
+    case undo, redo
+    /// `replacing`: a setup with that name exists.
+    case save(name: String, replacing: Bool = false)
+    case setUp(name: String)
+    case setups
+    case forget(name: String)
+    /// A window found by its title, which only the check before running can name.
+    case closeTitled(id: String, title: String)
+    case check(MacQuestion)
 }
 
 /// Where "put Slack left of Safari" or "move this to the front" wants a window.
@@ -39,14 +49,14 @@ public enum AskOutcome: Equatable {
 /// The actions the model may choose, in the order its instructions list them.
 public let askActions = [
     "grid", "desktop", "nextColumn", "previousColumn", "openApps", "focusApp", "moveWindow", "reorder", "resizeColumn",
-    "closeWindow", "quitApps", "hideApps", "theme", "undoGrid", "pause",
-    "guide", "performance", "unknown",
+    "closeWindow", "quitApps", "hideApps", "theme", "undo", "undoGrid", "pause",
+    "guide", "performance", "checkMac", "unknown",
 ]
 public let askThemes = ["Light", "Dark", "Wallpaper"]
 public let askSizes = ["Narrower", "Wider"] + ColumnShare.allCases.map(\.rawValue)
 public let askExamples = [
-    "open Safari and Notes", "3×2 terminals on screen 2", "put Slack before Safari", "move this window to screen 1", "make this half the screen",
-    "open Notes, then put it first",
+    "open Safari and Notes", "3×2 terminals on screen 2", "put Slack before Safari", "move this window to screen 1", "open Notes, then put it first",
+    "save this as Writing", "which app uses the most memory?",
 ]
 
 /// Check the model's structured answer. Never trust it: unknown actions, missing
@@ -138,12 +148,17 @@ public func resolveAsk(_ fields: [String: Any], text: String = "", displays: Int
         guard let theme = askThemes.first(where: { $0.lowercased() == (fields["theme"] as? String)?.lowercased() })
         else { return .explain("Kolom has Light, Dark and Wallpaper themes.") }
         return .run(.theme(theme))
-    case "undoGrid": return .run(.undoGrid)
+    case "undo": return .run(.undo)
+    case "undoGrid":
+        // Without a grid in the words, whatever came last is meant.
+        let grid = text.isEmpty || text.range(of: #"\b(grid|terminals?)\b"#, options: [.regularExpression, .caseInsensitive]) != nil
+        return .run(grid ? .undoGrid : .undo)
+    case "checkMac": return .run(.check(writtenMacQuestion(text) ?? .slow))
     case "pause": return .run(.pause)
     case "guide": return .run(.guide)
     case "performance": return .run(.performance)
     default:
-        return .explain("I can open, quit, hide and focus apps, close, move, reorder and resize windows, make Terminal grids, scroll and change the theme. Try “3×2 terminals on screen 2”.")
+        return .explain("I can open, quit, hide and focus apps, close, move, reorder and resize windows, make Terminal grids, scroll, save setups and change the theme. Try “3×2 terminals on screen 2”.")
     }
 }
 

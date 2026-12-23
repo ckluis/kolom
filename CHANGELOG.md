@@ -1,3 +1,11 @@
+## 0.2.41 — 2026-12-23
+
+- **Undo for the layout.** ⌃⌥Z, "undo that" or the menu takes back the last move, resize, reorder or setup, up to 40 of them; "redo" does it again. A request with several steps is undone as one. Quitting, closing and hiding cannot be undone, and Kolom says so.
+- **Saved setups.** Arrange your windows and say "save this as Writing". "Set up Writing" opens the apps that are missing and puts every window back in order, at the same widths, on the same screens. Other windows stay open after them. Documents and tabs are not part of a setup. Replacing or deleting one asks first.
+- **Find a window by its title.** "Show the Kolom pull request" looks in window titles when no app has that name, and "move the budget window to screen 1" works too. If no title has the words, Apple's on-device model may pick the window that is about the same thing. For a browser this is the tab in front. Closing a window by its title names it and asks first.
+- **Ask why your Mac is slow.** "Why is my Mac slow?" or "which app uses the most memory?" measures for a second and answers. Kolom can offer to quit one app, never one with terminal sessions in it, and waits for your yes.
+- **Setups from Spotlight, Siri and Shortcuts.** Each setup is in Spotlight as "Set up Writing". For Siri, copy its link from the menu bar icon's menu, under **Setups**, into a shortcut's Open URLs action. `kolom://` links can only show a setup, undo, or fill in the bar.
+
 ## 0.2.40 — 2026-12-23
 
 - **Talk to Ask Kolom.** The bar (⌥K) listens as soon as it opens: say what you want, stop talking, and it runs. Typing closes the microphone, and so do 8 seconds of silence. Closing, quitting, pausing, undoing a grid and grids of more than 12 windows ask first when spoken: say yes or press Return. The microphone button switches listening off for good. Speech becomes text on your Mac with Apple's on-device model (macOS 26); macOS asks for the microphone the first time.

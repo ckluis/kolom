@@ -148,8 +148,16 @@ struct GuideView: View {
         card("Try one", symbol: "sparkles") {
             examples([
                 "3×2 terminals on screen \(screens.count > 1 ? 2 : 1)", "open Safari and Notes", "8 terminals", "show the desktop",
-                "focus Safari", "put Slack before Safari", "close Notes", "open Notes, then put it first", "next column", "make this half the screen", "move this window to screen 1", "dark theme", "undo that grid",
+                "show the budget window", "put Slack before Safari", "close Notes", "open Notes, then put it first", "next column", "make this half the screen", "move this window to screen 1", "dark theme", "undo that",
             ])
+        }
+        card("Saved setups", symbol: "square.stack.3d.up") {
+            Text("Arrange your windows, then say “save this as Writing”. “Set up Writing” opens those apps again and puts their windows back in order, at the same widths, on the same screens. Documents and tabs are not part of it.")
+            Text("“What setups do I have” lists them; “delete the Writing setup” asks first. They are also in the menu bar icon’s menu, under Setups, and in Spotlight as “Set up Writing”.")
+            Text("For Siri: in Setups, choose Copy Link for Shortcuts, and paste it in a shortcut’s Open URLs action. The shortcut’s name is what you say to Siri.").foregroundStyle(.secondary)
+        }
+        card("Ask about your Mac", symbol: "gauge.with.dots.needle.67percent") {
+            Text("“Why is my Mac slow?” or “which app uses the most memory?” measures for a second and answers. It can offer to quit one app, and waits for your yes.")
         }
         card("Your screens", symbol: "display.2") {
             Text("Screens are numbered left to right as they stand on your desk.").foregroundStyle(.secondary)
@@ -160,6 +168,7 @@ struct GuideView: View {
         card("Talk or type", symbol: "mic") {
             Text("The bar listens when it opens. Say what you want and stop talking; it runs. Typing closes the microphone.")
             Text("Before it closes or quits something you asked for out loud, it asks. Say yes or press Return.")
+            Text("“Undo” takes back the last move, size, order or setup, and “redo” does it again. Quitting and closing cannot be undone.")
             Text("The microphone button in the bar switches listening off, and on again.").foregroundStyle(.secondary)
         }
         note("Kolom checks every answer before it runs: sizes you type are kept exactly, grids stop at 60 windows, and anything it is unsure of is explained instead of guessed.")
@@ -180,7 +189,7 @@ struct GuideView: View {
             ("Drag a column edge", "change its width; drag a divider for heights"),
             ("Right-click a rail icon", "widths, Separate, Leave unmanaged, Close"),
         ])
-        keyRows([.narrower, .wider, .carryLeft, .carryRight, .carryUp, .carryDown, .arrange, .commands])
+        keyRows([.narrower, .wider, .carryLeft, .carryRight, .carryUp, .carryDown, .undo, .arrange, .commands])
         HStack {
             note("Click a key to change it: press the new one, ⌫ to switch it off, or esc to keep it.")
             if !shortcuts.shortcuts.isAllStandard {

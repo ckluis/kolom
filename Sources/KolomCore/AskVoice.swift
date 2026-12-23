@@ -36,7 +36,7 @@ public struct VoiceTurn {
         let last = text.lowercased().split(whereSeparator: { !$0.isLetter && !$0.isNumber }).last.map(String.init) ?? ""
         return [
             "and", "or", "with", "on", "to", "in", "by", "the", "a", "my", "this", "screen", "um", "uh", "open", "focus", "move",
-            "show", "launch", "start",
+            "show", "launch", "start", "as", "save", "find", "up", "most",
         ].contains(last)
     }
 }
@@ -51,6 +51,15 @@ public func spokenNeedsYes(_ action: AskAction, window: String? = nil) -> String
     case .grid(let columns, let rows, _) where columns * rows > 12: "open \(columns * rows) Terminal windows"
     case .quit(let apps): "quit \(spokenList(apps))"
     case .closeWindow(let app): app.map { "close the \($0) window" } ?? "close this window" + (window.map { " (\($0))" } ?? "")
+    default: alwaysNeedsYes(action)
+    }
+}
+/// What cannot be taken back and may not be what was meant, however it was asked for.
+public func alwaysNeedsYes(_ action: AskAction) -> String? {
+    switch action {
+    case .save(let name, true): "replace the setup “\(name)” with what is open now"
+    case .forget(let name): "delete the setup “\(name)”"
+    case .closeTitled(_, let title): "close “\(title)”"
     default: nil
     }
 }
