@@ -1,3 +1,8 @@
+## 0.2.40 — 2026-12-23
+
+- **Talk to Ask Kolom.** The bar (⌥K) listens as soon as it opens: say what you want, stop talking, and it runs. Typing closes the microphone, and so do 8 seconds of silence. Pausing Kolom, undoing a grid and grids of more than 12 windows wait for Return when spoken. The microphone button switches listening off for good. Speech becomes text on your Mac with Apple's on-device model (macOS 26); macOS asks for the microphone the first time.
+- **Open apps by asking.** "Open Safari and Notes" opens both, or shows the windows they already have; "on screen 2" puts them there. Short names work: Chrome, VS Code, Zoom.
+
 ## 0.2.39 — 2026-12-22
 
 - **A window on several desktops keeps a place on each.** One that shows on all desktops of a display joined the strip of the desktop you switched to, and came back at the end of its own at the standard width.

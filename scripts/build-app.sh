@@ -67,6 +67,7 @@ $COMMIT_KEY
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
 <key>NSAppleEventsUsageDescription</key><string>Kolom creates separate Terminal windows for the terminal grids you request. It does not send shell command text.</string>
+<key>NSMicrophoneUsageDescription</key><string>Kolom listens while the Ask Kolom bar is open, so you can say what you want instead of typing it. Speech is turned into text on this Mac; no audio is kept or sent.</string>
 </dict></plist>
 PLIST
 swift "$PROJECT_DIR/scripts/make-icon.swift" "$PROJECT_DIR/build/Kolom.iconset"

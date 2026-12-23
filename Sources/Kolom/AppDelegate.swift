@@ -209,6 +209,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
         return true
     }
+    /// The microphone is only open while the bar has the keyboard.
+    func windowDidResignKey(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === askPanel else { return }
+        if askModel?.voice.state == .listening { askModel?.voice.stop() }
+    }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         agentWasEnabled = agent?.enabled == true
         agent?.stop()

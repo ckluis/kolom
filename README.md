@@ -60,7 +60,7 @@ There is no notarized download yet. The installer signs your build with a local 
 | **A rail per display** | One icon per window, ⌥1–⌥9 to jump, plus live CPU, memory, network and GPU readings. Click them for a performance dashboard that groups every process under the app responsible for it, and a Disk Map: a treemap of what fills each disk, coloured by kind, with what can be had back hatched. |
 | **Every monitor its own strip** | Each display keeps its own columns, focus and scroll position. Unplug a monitor and its windows move to your main display; plug it back in and they return. |
 | **Clean edges between monitors** | Columns slide off every screen edge cleanly, even between side-by-side monitors ([how](#the-display-staircase)). |
-| **Ask Kolom** | Press ⌥K and type "3×2 terminals on screen 2". It runs on Apple's on-device model ([more](#ask-kolom)). |
+| **Ask Kolom** | Press ⌥K and say or type "open Safari and Notes" or "3×2 terminals on screen 2". It runs on Apple's on-device model ([more](#ask-kolom)). |
 | **Agent-ready** | `kolomctl` and a local MCP server let Claude Code and other agents read and build your layout ([more](#for-ai-agents)). |
 | **Safe to quit** | Pause or quit and every window goes back where it was. A watchdog restores windows and wallpaper even after a crash. |
 | **Your look** | Light, Dark or your own wallpaper behind the strip. |
@@ -77,6 +77,7 @@ Press **⌥K** and say what you want:
 | --- | --- |
 | `3×2 terminals on screen 2` | opens six Terminal windows in a 3×2 grid on your second screen |
 | `8 terminals` | a 4×2 grid on the screen under your pointer |
+| `open Safari and Notes` | opens both, or shows the windows they already have; add "on screen 2" to put them there |
 | `focus Safari` | brings Safari's window into view |
 | `make this half the screen` · `wider` | resizes the focused window's column |
 | `move this window to screen 1` | moves the focused window to your first screen |
@@ -88,7 +89,9 @@ Apple's on-device model (macOS 26 with Apple Intelligence) turns your sentence i
 - grids stop at 60 windows;
 - anything it isn't sure about gets an explanation instead of a guess.
 
-Nothing leaves your Mac, and there's no account or subscription. On older macOS, Kolom works as usual and the bar explains what Ask Kolom needs.
+The bar listens as soon as it opens: say what you want, stop talking, and it runs. Start typing and the microphone closes; it also closes after 8 seconds of silence and when the bar does. Pausing Kolom, undoing a grid and grids of more than 12 windows wait for Return when spoken. The microphone button turns listening off for good. macOS asks for the microphone the first time, and Apple's on-device speech model does the transcribing. If that model is not on your Mac yet, macOS downloads it from Apple once.
+
+No speech or text leaves your Mac, and there's no account or subscription. On older macOS, Kolom works as usual and the bar explains what Ask Kolom needs.
 
 Screens are numbered left to right as they stand on your desk; the bar shows the numbers.
 

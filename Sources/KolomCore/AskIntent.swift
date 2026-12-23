@@ -8,6 +8,8 @@ public enum AskAction: Equatable {
     case desktop(display: Int)
     case column(next: Bool, display: Int)
     case focus(app: String)
+    /// Open apps, or show the windows of those already open. `display` only when a screen was named.
+    case open(apps: [String], display: Int?)
     case move(display: Int)
     case resize(ColumnResize)
     case theme(String)
@@ -21,14 +23,14 @@ public enum AskOutcome: Equatable {
 
 /// The actions the model may choose, in the order its instructions list them.
 public let askActions = [
-    "grid", "desktop", "nextColumn", "previousColumn", "focusApp", "moveWindow", "resizeColumn", "theme", "undoGrid", "pause",
+    "grid", "desktop", "nextColumn", "previousColumn", "openApps", "focusApp", "moveWindow", "resizeColumn", "theme", "undoGrid", "pause",
     "guide", "performance", "unknown",
 ]
 public let askThemes = ["Light", "Dark", "Wallpaper"]
 public let askSizes = ["Narrower", "Wider"] + ColumnShare.allCases.map(\.rawValue)
 public let askExamples = [
-    "3×2 terminals on screen 2", "show the desktop", "focus Safari", "make this half the screen", "move this window to screen 1",
-    "dark theme", "undo that grid",
+    "open Safari and Notes", "3×2 terminals on screen 2", "show the desktop", "focus Safari", "make this half the screen", "move this window to screen 1",
+    "undo that grid",
 ]
 
 /// Check the model's structured answer. Never trust it: unknown actions, missing
@@ -36,7 +38,7 @@ public let askExamples = [
 /// `text` is what the user typed; a size written in it ("4x3") wins over the model.
 public func resolveAsk(_ fields: [String: Any], text: String = "", displays: Int, pointerDisplay: Int) -> AskOutcome {
     let action = fields["action"] as? String ?? "unknown"
-    let named = fields["display"] as? Int
+    let named = fields["display"] as? Int ?? writtenScreen(text, displays: displays)
     if let named, !(1...max(1, displays)).contains(named) {
         return .explain("There is no screen \(named); this Mac has \(displays).")
     }
@@ -66,8 +68,18 @@ public func resolveAsk(_ fields: [String: Any], text: String = "", displays: Int
         return .run(.grid(columns: columns, rows: rows, display: display))
     case "desktop": return .run(.desktop(display: display))
     case "nextColumn", "previousColumn": return .run(.column(next: action == "nextColumn", display: display))
+    case "openApps":
+        let apps = namedApps(fields)
+        if apps.isEmpty { return .explain("Which app should I open?") }
+        guard apps.count <= 10 else { return .explain("I can open at most 10 apps at once.") }
+        return .run(.open(apps: apps, display: named))
     case "focusApp":
         let app = (fields["app"] as? String ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+        // "Open Safari" is not only about windows that are already there.
+        if text.range(of: #"\b(open|launch|start)\b"#, options: [.regularExpression, .caseInsensitive]) != nil {
+            let apps = namedApps(fields)
+            if !apps.isEmpty, apps.count <= 10 { return .run(.open(apps: apps, display: named)) }
+        }
         return app.isEmpty ? .explain("Which app should I focus?") : .run(.focus(app: app))
     case "moveWindow":
         guard named != nil else { return .explain("Which screen should the window move to?") }
@@ -91,8 +103,16 @@ public func resolveAsk(_ fields: [String: Any], text: String = "", displays: Int
     case "guide": return .run(.guide)
     case "performance": return .run(.performance)
     default:
-        return .explain("I can make Terminal grids, scroll, focus apps, move and resize windows and change the theme. Try “3×2 terminals on screen 2”.")
+        return .explain("I can open apps, make Terminal grids, scroll, focus apps, move and resize windows and change the theme. Try “3×2 terminals on screen 2”.")
     }
+}
+
+/// The apps in the model's answer, each once, in the order they were asked for.
+func namedApps(_ fields: [String: Any]) -> [String] {
+    var seen = Set<String>()
+    return ((fields["apps"] as? [String] ?? []) + [fields["app"] as? String ?? ""])
+        .map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+        .filter { !$0.isEmpty && seen.insert($0.lowercased()).inserted }
 }
 
 /// "4x3", "4 × 3" or "4 by 3" in the text: columns first, as people say grid sizes.
@@ -102,6 +122,22 @@ public func writtenGridSize(_ text: String) -> (columns: Int, rows: Int)? {
     else { return nil }
     let numbers = text[match].split(whereSeparator: { !$0.isNumber }).compactMap { Int($0) }
     return numbers.count == 2 ? (numbers[0], numbers[1]) : nil
+}
+
+/// "screen 2", "monitor two" or "the left display" in the text, which a small model may leave out.
+public func writtenScreen(_ text: String, displays: Int) -> Int? {
+    if displays > 1,
+        let side = text.range(
+            of: #"\b(left|right)(most)?([- ]hand)?\s+(screen|display|monitor)\b"#, options: [.regularExpression, .caseInsensitive])
+    {
+        return text[side].lowercased().hasPrefix("left") ? 1 : displays
+    }
+    let numbers = ["one", "two", "three", "four", "five", "six"]
+    let pattern = #"\b(screen|display|monitor)\s+(number\s+)?(\d+|one|two|three|four|five|six)\b"#
+    guard let match = text.range(of: pattern, options: [.regularExpression, .caseInsensitive]),
+        let last = text[match].lowercased().split(separator: " ").last.map(String.init)
+    else { return nil }
+    return Int(last) ?? numbers.firstIndex(of: last).map { $0 + 1 }
 }
 
 /// "a third", "2/3" or "half" in the text.

@@ -16,28 +16,96 @@ extension AppDelegate {
         panel.allowsMultipleSelection = false
         panel.begin { [weak self] response in
             guard response == .OK, let self, let url = panel.url else { return }
-            self.model.activeDisplay = displayID
-            self.model.displayIntentUntil = max(self.model.displayIntentUntil, Date().addingTimeInterval(3))
-            let config = NSWorkspace.OpenConfiguration()
-            config.activates = false
-            NSWorkspace.shared.openApplication(at: url, configuration: config) { app, error in
-                DispatchQueue.main.async {
-                    // Kolom may have paused or suspended while the app was opening.
-                    guard self.model.managing else { return }
-                    guard let app else {
-                        self.model.status = "Could not open app: \(error?.localizedDescription ?? "unknown error")"
-                        return
-                    }
-                    self.model.launchTargets[app.processIdentifier] = (displayID, Date().addingTimeInterval(20))
-                    // Existing apps may reuse a window rather than create a new one.
-                    if let existing = self.model.windows.values.first(where: { $0.pid == app.processIdentifier }) {
-                        self.model.transfer(existing.id, to: displayID)
-                        self.model.focus(existing.id)
-                    }
-                    self.model.scheduleRefresh()
+            self.launchApp(url, on: displayID, moving: true) { _ in }
+        }
+    }
+    /// Opens an app with its new windows going to a display, or shows the window it
+    /// already has there. `moving` brings such a window over from another display.
+    /// Calls back with what went wrong, if anything.
+    func launchApp(_ url: URL, on displayID: String, moving: Bool, done: @escaping (String?) -> Void) {
+        model.activeDisplay = displayID
+        model.displayIntentUntil = max(model.displayIntentUntil, Date().addingTimeInterval(3))
+        let config = NSWorkspace.OpenConfiguration()
+        config.activates = false
+        NSWorkspace.shared.openApplication(at: url, configuration: config) { app, error in
+            DispatchQueue.main.async {
+                // Kolom may have paused or suspended while the app was opening.
+                guard self.model.managing else { return done("Kolom was paused") }
+                guard let app else {
+                    let reason = error?.localizedDescription ?? "unknown error"
+                    self.model.status = "Could not open app: \(reason)"
+                    return done(reason)
+                }
+                self.model.launchTargets[app.processIdentifier] = (displayID, Date().addingTimeInterval(20))
+                // Existing apps may reuse a window rather than create a new one.
+                if let existing = self.model.windows.values.first(where: { $0.pid == app.processIdentifier }) {
+                    if moving { self.model.transfer(existing.id, to: displayID) }
+                    self.model.focus(existing.id)
+                }
+                self.model.scheduleRefresh()
+                done(nil)
+            }
+        }
+    }
+    /// Apps where macOS and people keep them, by the name Finder shows.
+    static func installedApps() -> [String: URL] {
+        let fm = FileManager.default
+        let home = fm.homeDirectoryForCurrentUser.appendingPathComponent("Applications").path
+        var apps: [String: URL] = [:]
+        func add(_ url: URL) {
+            let name = url.deletingPathExtension().lastPathComponent
+            if apps[name] == nil { apps[name] = url }
+        }
+        // Running apps first: the copy in use wins over another with its name.
+        for app in NSWorkspace.shared.runningApplications where app.activationPolicy == .regular {
+            if let url = app.bundleURL, url.pathExtension == "app" { add(url) }
+        }
+        for folder in ["/Applications", home, "/System/Applications", "/System/Library/CoreServices/Applications"] {
+            let root = URL(fileURLWithPath: folder)
+            for item in (try? fm.contentsOfDirectory(at: root, includingPropertiesForKeys: [.isDirectoryKey])) ?? [] {
+                if item.pathExtension == "app" {
+                    add(item)
+                } else if (try? item.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true {
+                    // One level down: Utilities, and suites in a folder of their own.
+                    for inner in (try? fm.contentsOfDirectory(at: item, includingPropertiesForKeys: nil)) ?? []
+                    where inner.pathExtension == "app" { add(inner) }
                 }
             }
         }
+        // Finder lives elsewhere.
+        add(URL(fileURLWithPath: "/System/Library/CoreServices/Finder.app"))
+        return apps
+    }
+    /// Opens each app in turn and reports once all have answered.
+    func openApps(_ names: [String], on display: DisplayModel?, done: @escaping (Bool, String) -> Void) {
+        let installed = Self.installedApps()
+        var found: [String] = [], missing: [String] = []
+        for name in names {
+            if let app = matchApp(name, in: Array(installed.keys)) {
+                if !found.contains(app) { found.append(app) }
+            } else {
+                missing.append(name)
+            }
+        }
+        guard let target = display?.id ?? model.pointerDisplay()?.id ?? model.displays.first?.id else {
+            return done(false, "There is no screen to open apps on.")
+        }
+        var opened: [String] = [], failed: [String] = []
+        func report() {
+            var parts: [String] = []
+            if !opened.isEmpty { parts.append("Opened \(opened.formatted(.list(type: .and)))") }
+            if !failed.isEmpty { parts.append("Could not open \(failed.formatted(.list(type: .and)))") }
+            if !missing.isEmpty { parts.append("Found no app called \(missing.map { "“\($0)”" }.formatted(.list(type: .or)))") }
+            done(failed.isEmpty && missing.isEmpty, parts.joined(separator: ". "))
+        }
+        func next(_ index: Int) {
+            guard index < found.count, let url = installed[found[index]] else { return report() }
+            launchApp(url, on: target, moving: display != nil) { problem in
+                if problem == nil { opened.append(found[index]) } else { failed.append(found[index]) }
+                next(index + 1)
+            }
+        }
+        next(0)
     }
     func openPalette() {
         guard model.managing, palette == nil, let source = model.commandWindow else { return }
@@ -70,6 +138,10 @@ extension AppDelegate {
             if !text.isEmpty { askModel?.text = text }
             askPanel.makeKeyAndOrderFront(nil)
             NSApp.activate(ignoringOtherApps: true)
+            if text.isEmpty, askModel?.voice.active == false {
+                askModel?.text = ""
+                askModel?.listen()
+            }
             return
         }
         let screens = askDisplayOrder(model.displays.map { (id: $0.id, frame: model.deskFrame($0.frame)) })
@@ -97,7 +169,7 @@ extension AppDelegate {
             }
         }
         let panel = NSPanel(
-            contentRect: NSRect(x: 0, y: 0, width: 600, height: 330), styleMask: [.titled, .fullSizeContentView],
+            contentRect: NSRect(x: 0, y: 0, width: 600, height: 366), styleMask: [.titled, .fullSizeContentView],
             backing: .buffered, defer: false)
         panel.titleVisibility = .hidden
         panel.titlebarAppearsTransparent = true
@@ -115,8 +187,14 @@ extension AppDelegate {
         }
         askPanel = panel
         askModel = ask
+        ask.voice.answered = { [weak panel] in
+            panel?.makeKeyAndOrderFront(nil)
+            NSApp.activate(ignoringOtherApps: true)
+        }
         panel.makeKeyAndOrderFront(nil)
         NSApp.activate(ignoringOtherApps: true)
+        // An example from the guide is there to be read and sent with Return.
+        if text.isEmpty { ask.listen() }
     }
     func performAsk(
         _ action: AskAction, screens: [String], source: String?, done: @escaping (Bool, String) -> Void
@@ -168,6 +246,9 @@ extension AppDelegate {
             else { return done(false, "No \(app) window is in Kolom's columns right now.") }
             model.focus(id)
             return done(true, "Focused \(model.windows[id]?.appName ?? app)")
+        case .open(let apps, let number):
+            if let number, display(number) == nil { return done(false, "That screen is not connected.") }
+            openApps(apps, on: number.flatMap(display), done: done)
         case .move(let number):
             guard let d = display(number) else { return done(false, "That screen is not connected.") }
             guard let source, let window = model.windows[source] else { return done(false, "There is no focused window to move.") }

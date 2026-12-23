@@ -124,7 +124,7 @@ struct GuideView: View {
         }
         step(3, "Ask for what you want" + shortcuts.suffix(.ask), done: false,
             detail: AskInterpreter.unavailableReason
-                ?? "Type “3×2 terminals” or “focus Safari”. Apple's on-device model understands it.") {
+                ?? "Say or type “3×2 terminals” or “open Safari and Notes”. Apple's on-device model understands it.") {
             if AskInterpreter.unavailableReason == nil {
                 Button("Try “3×2 terminals”") { actions.ask("3×2 terminals") }.buttonStyle(GuideButton(prominent: true))
             }
@@ -138,7 +138,7 @@ struct GuideView: View {
     }
 
     @ViewBuilder var ask: some View {
-        title("Ask Kolom" + shortcuts.suffix(.ask), "Say what you want in plain words. Apple's on-device model turns it into one Kolom action. Nothing leaves this Mac; no account or subscription.")
+        title("Ask Kolom" + shortcuts.suffix(.ask), "Say what you want in plain words. Apple's on-device model turns it into one Kolom action. Nothing you say or type leaves this Mac; no account or subscription.")
         if let reason = AskInterpreter.unavailableReason {
             card("Not available on this Mac", symbol: "exclamationmark.triangle") {
                 Text(reason)
@@ -147,7 +147,7 @@ struct GuideView: View {
         }
         card("Try one", symbol: "sparkles") {
             examples([
-                "3×2 terminals on screen \(screens.count > 1 ? 2 : 1)", "8 terminals", "show the desktop",
+                "3×2 terminals on screen \(screens.count > 1 ? 2 : 1)", "open Safari and Notes", "8 terminals", "show the desktop",
                 "focus Safari", "next column", "make this half the screen", "move this window to screen 1", "dark theme", "undo that grid",
             ])
         }
@@ -156,6 +156,10 @@ struct GuideView: View {
             ForEach(Array(screens.enumerated()), id: \.offset) { index, name in
                 Text("\(index + 1)  \(name)").font(.system(size: 13, weight: .medium))
             }
+        }
+        card("Talk or type", symbol: "mic") {
+            Text("The bar listens when it opens. Say what you want and stop talking; it runs. Typing closes the microphone.")
+            Text("The microphone button in the bar switches listening off, and on again.").foregroundStyle(.secondary)
         }
         note("Kolom checks every answer before it runs: sizes you type are kept exactly, grids stop at 60 windows, and anything it is unsure of is explained instead of guessed.")
     }

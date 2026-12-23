@@ -38,9 +38,9 @@ The bundled `Contents/MacOS/kolomctl` explains commands, reads observed layout s
 
 ## Ask Kolom
 
-Press Option K (global while Kolom manages windows) and type a request such as "3×2 terminals on screen 2". Apple's on-device model (FoundationModels; macOS 26 with Apple Intelligence) maps it to one structured command, `resolveAsk` in `Sources/KolomCore/AskIntent.swift` checks it, and Kolom runs it in-process through its existing code. Written sizes like "4x3" are read from the text, bare totals get a balanced grid, at most 60 windows are made, and unknown requests are explained, not run. Screens are numbered left to right on the desk. Results wait for the grid to be verified, and Escape cancels a pending request.
+Press Option K (global while Kolom manages windows) and say or type a request such as "open Safari and Notes" or "3×2 terminals on screen 2". The bar listens while it is open; a pause runs the request, typing closes the microphone, and the microphone button switches listening off for good. Apple's on-device model (FoundationModels; macOS 26 with Apple Intelligence) maps it to one structured command, `resolveAsk` in `Sources/KolomCore/AskIntent.swift` checks it, and Kolom runs it in-process through its existing code. Written sizes like "4x3" are read from the text, bare totals get a balanced grid, at most 60 windows are made, and unknown requests are explained, not run. Screens are numbered left to right on the desk. Results wait for the grid to be verified, and Escape cancels a pending request.
 
-It runs without the local agent opt-in because it is your own request, and it does not use the file channel. Grids it creates are recorded like agent grids, so an enabled agent session could undo or redo them; Ask Kolom's "undo that grid" only undoes grids made this session by Ask Kolom. Nothing leaves the Mac. On macOS 13–15 or without Apple Intelligence the bar explains why it is unavailable.
+It runs without the local agent opt-in because it is your own request, and it does not use the file channel. Grids it creates are recorded like agent grids, so an enabled agent session could undo or redo them; Ask Kolom's "undo that grid" only undoes grids made this session by Ask Kolom. No speech or text leaves the Mac. On macOS 13–15 or without Apple Intelligence the bar explains why it is unavailable.
 
 ## Built-in guide
 

@@ -152,6 +152,16 @@ final class SmokeTest {
                     return rendered
                 }),
             Step(
+                name: "ask bar opens without the microphone and closes", timeout: 10, action: { self.delegate.showAsk() },
+                done: { self.delegate.askPanel?.isVisible == true },
+                check: {
+                    // A smoke run never listens and never asks for the microphone.
+                    guard self.delegate.askModel?.voice.active == false else { return "it is listening" }
+                    let rendered = self.render(self.delegate.askPanel, "ask")
+                    self.delegate.askModel?.dismiss()
+                    return self.delegate.askPanel == nil ? rendered : "it stayed open"
+                }),
+            Step(
                 name: "shortcuts are recorded, refused and switched off", timeout: 5, action: {}, done: { true },
                 check: { self.checkShortcuts() }),
             Step(

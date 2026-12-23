@@ -6,7 +6,7 @@ import SwiftUI
     import FoundationModels
 #endif
 
-/// Turns a typed sentence into Kolom's structured request with Apple's
+/// Turns a typed or spoken sentence into Kolom's structured request with Apple's
 /// on-device model (macOS 26 with Apple Intelligence). Nothing leaves the Mac,
 /// and the answer is checked by resolveAsk before anything runs.
 enum AskInterpreter {
@@ -49,7 +49,10 @@ enum AskInterpreter {
             When the request gives a total number of windows, set count to exactly that number, even if it is large.
             desktop: scroll to the desktop.
             nextColumn: scroll forward one column. previousColumn: scroll back one column ("back", "previous", "left").
-            focusApp: bring an app's window into view; set app to the app name.
+            openApps: open, launch or start one or more apps. Set apps to every app named, in order: \
+            "open Safari and Notes" means apps ["Safari", "Notes"]. Keep each app's full name together. \
+            Set display too when a screen is named: "open Notes on the left monitor" has display 1.
+            focusApp: bring one app's window into view, for "focus", "go to" or "show"; set app to the app name.
             moveWindow: move the focused window to another screen; set display.
             resizeColumn: change the focused window's width. Set size to Narrower or Wider, or to the share of \
             the screen asked for: Quarter, Third, Half, TwoThirds, ThreeQuarters or Full ("fill the screen").
@@ -76,6 +79,9 @@ enum AskInterpreter {
                         .init(name: "count", schema: DynamicGenerationSchema(type: Int.self), isOptional: true),
                         .init(name: "display", schema: DynamicGenerationSchema(type: Int.self), isOptional: true),
                         .init(name: "app", schema: DynamicGenerationSchema(type: String.self), isOptional: true),
+                        .init(
+                            name: "apps", schema: DynamicGenerationSchema(arrayOf: DynamicGenerationSchema(type: String.self)),
+                            isOptional: true),
                         .init(
                             name: "size", schema: DynamicGenerationSchema(type: String.self, guides: [.anyOf(askSizes)]),
                             isOptional: true),
@@ -113,20 +119,53 @@ final class AskModel: ObservableObject {
     var perform: (AskAction, @escaping (Bool, String) -> Void) -> Void = { _, done in done(false, "") }
     /// Removes the panel; `ran` is true when an action completed.
     var onClose: (_ ran: Bool) -> Void = { _ in }
+    let voice = VoiceInput()
+    /// Spoken, understood, and waiting for Return.
+    private var pending: (text: String, action: AskAction)?
     private var task: Task<Void, Never>?
     private var closed = false
     init(screens: [String], screenNames: [String], pointer: Int) {
         self.screens = screens
         self.screenNames = screenNames
         self.pointer = pointer
+        voice.heard = { [weak self] words in self?.text = words }
+        voice.finished = { [weak self] in self?.submit(spoken: true) }
+    }
+    /// Starts listening, unless a request is running or listening is switched off.
+    func listen() {
+        guard !closed, !busy, unavailable == nil, VoiceInput.wanted else { return }
+        pending = nil
+        if case .info = phase { phase = .idle }
+        voice.start()
+    }
+    /// The microphone button: stops and stays off, or listens now and from then on.
+    func toggleVoice() {
+        if voice.active {
+            VoiceInput.wanted = false
+            voice.stop()
+        } else {
+            VoiceInput.wanted = true
+            text = ""
+            listen()
+        }
+    }
+    /// The keyboard wins: words that did not come from the microphone close it.
+    func textChanged() {
+        if voice.active, text != voice.words { voice.stop() }
+        if let pending, pending.text != text { self.pending = nil }
     }
     var busy: Bool {
         if case .working = phase { return true }
         return phase == .thinking
     }
-    func submit() {
+    func submit(spoken: Bool = false) {
+        voice.stop()
         let request = text.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !request.isEmpty, !busy, unavailable == nil else { return }
+        if !spoken, let pending, pending.text == text {
+            self.pending = nil
+            return run(pending.action)
+        }
         phase = .thinking
         task = Task { @MainActor [weak self] in
             guard let self else { return }
@@ -137,15 +176,11 @@ final class AskModel: ObservableObject {
                 switch resolveAsk(fields, text: request, displays: self.screens.count, pointerDisplay: self.pointer) {
                 case .explain(let message): self.phase = .info(message)
                 case .run(let action):
-                    self.phase = .working(Self.describe(action))
-                    self.perform(action) { [weak self] ok, message in
-                        guard let self, !self.closed else { return }
-                        self.phase = ok ? .done(message) : .info(message)
-                        if ok {
-                            DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
-                                if self?.phase == .done(message) { self?.dismiss(ran: true) }
-                            }
-                        }
+                    if spoken, let effect = spokenNeedsReturn(action) {
+                        self.pending = (self.text, action)
+                        self.phase = .info("Press Return to \(effect).")
+                    } else {
+                        self.run(action)
                     }
                 }
             } catch {
@@ -154,9 +189,22 @@ final class AskModel: ObservableObject {
             }
         }
     }
+    private func run(_ action: AskAction) {
+        phase = .working(Self.describe(action))
+        perform(action) { [weak self] ok, message in
+            guard let self, !self.closed else { return }
+            self.phase = ok ? .done(message) : .info(message)
+            if ok {
+                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+                    if self?.phase == .done(message) { self?.dismiss(ran: true) }
+                }
+            }
+        }
+    }
     func dismiss(ran: Bool = false) {
         guard !closed else { return }
         closed = true
+        voice.stop()
         task?.cancel()
         onClose(ran)
     }
@@ -164,6 +212,7 @@ final class AskModel: ObservableObject {
         switch action {
         case .grid(let columns, let rows, _): "Opening a \(columns)×\(rows) Terminal grid…"
         case .undoGrid: "Undoing the last grid…"
+        case .open(let apps, _): "Opening \(apps.formatted(.list(type: .and)))…"
         default: "Working…"
         }
     }
@@ -171,15 +220,30 @@ final class AskModel: ObservableObject {
 
 struct AskView: View {
     @ObservedObject var ask: AskModel
+    @ObservedObject var voice: VoiceInput
     @KolomPreference("kolomTheme") private var theme = "Light"
     @FocusState private var typing: Bool
+    init(ask: AskModel) {
+        self.ask = ask
+        voice = ask.voice
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 12) {
                 Image(systemName: "sparkles").font(.system(size: 18)).foregroundStyle(.tint)
-                TextField("Ask Kolom…", text: $ask.text).textFieldStyle(.plain).font(.system(size: 20))
-                    .focused($typing).onSubmit(ask.submit).disabled(ask.unavailable != nil || ask.busy)
+                TextField(voice.state == .listening ? "Say what you want, or type…" : "Ask Kolom…", text: $ask.text).textFieldStyle(.plain).font(.system(size: 20))
+                    .focused($typing).onSubmit { ask.submit() }.disabled(ask.unavailable != nil || ask.busy)
                 if ask.busy { ProgressView().controlSize(.small) }
+                if ask.unavailable == nil {
+                    Button(action: ask.toggleVoice) {
+                        Image(systemName: voice.active ? "mic.fill" : "mic.slash")
+                            .font(.system(size: 16)).frame(width: 24, height: 24)
+                            .foregroundStyle(voice.state == .listening ? Color.red : Color.secondary)
+                    }
+                    .buttonStyle(.plain).disabled(ask.busy)
+                    .help(voice.active ? "Stop listening, and stay off" : "Listen now, and each time this opens")
+                    .accessibilityLabel(voice.active ? "Stop listening" : "Listen")
+                }
                 Button("Esc") { ask.dismiss() }.buttonStyle(.plain).foregroundColor(.secondary)
             }
             .padding(20)
@@ -200,16 +264,23 @@ struct AskView: View {
             .padding(20)
             Spacer(minLength: 0)
             Divider()
+            if ask.unavailable == nil, let note = voice.note {
+                Label(note, systemImage: voice.active ? "mic" : "mic.slash")
+                    .font(.system(size: 11)).foregroundColor(.secondary).padding(.horizontal, 20).padding(.top, 10)
+            }
             Text(
                 ask.unavailable == nil
                     ? "Understood by Apple's on-device model · nothing leaves this Mac" + ShortcutStore.shared.suffix(.ask) : "Ask Kolom is unavailable"
             )
             .font(.system(size: 10)).foregroundColor(.secondary).padding(.horizontal, 20).padding(.vertical, 12)
         }
-        .frame(width: 600, height: 330)
+        .frame(width: 600, height: 366)
         .background(KolomSurface(theme: theme == "Wallpaper" ? "Dark" : theme)).foregroundColor(.primary)
         .preferredColorScheme(theme == "Light" ? .light : .dark)
         .onAppear { typing = true }
+        .onChange(of: ask.text) { _ in ask.textChanged() }
+        // The field is off while a request runs; give it the keyboard back after.
+        .onChange(of: ask.busy) { busy in if !busy { DispatchQueue.main.async { typing = true } } }
         .onExitCommand { ask.dismiss() }
     }
     @ViewBuilder var result: some View {
