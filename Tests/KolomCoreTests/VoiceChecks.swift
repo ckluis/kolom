@@ -68,11 +68,80 @@ func voiceChecks() throws {
         XCTAssertEqual(turn.check(at: at(11.6)), .submit)
     }
     do {
-        XCTAssertTrue(spokenNeedsReturn(.pause) != nil)
-        XCTAssertTrue(spokenNeedsReturn(.undoGrid) != nil)
-        XCTAssertTrue(spokenNeedsReturn(.grid(columns: 10, rows: 6, display: 1)) != nil)
-        XCTAssertTrue(spokenNeedsReturn(.grid(columns: 4, rows: 3, display: 1)) == nil)
-        XCTAssertTrue(spokenNeedsReturn(.open(apps: ["Safari"], display: nil)) == nil)
+        XCTAssertTrue(spokenNeedsYes(.pause) != nil)
+        XCTAssertTrue(spokenNeedsYes(.undoGrid) != nil)
+        XCTAssertTrue(spokenNeedsYes(.grid(columns: 10, rows: 6, display: 1)) != nil)
+        XCTAssertTrue(spokenNeedsYes(.grid(columns: 4, rows: 3, display: 1)) == nil)
+        XCTAssertTrue(spokenNeedsYes(.open(apps: ["Safari"], display: nil)) == nil)
+    }
+    do {
+        // Rearranging and closing are read from the words.
+        for (said, action) in [
+            ("close Safari", .quit(apps: ["Safari"])), ("Quit Slack, Notes and Mail.", .quit(apps: ["Slack", "Notes", "Mail"])),
+            ("close this window", .closeWindow()), ("close the Safari window", .closeWindow(app: "Safari")),
+            ("hide Slack", .hide(apps: ["Slack"])),
+            ("put Slack before Safari", .reorder(app: "Slack", .beside(app: "Safari", .before))),
+            ("please move VS Code to the right of the Notes app", .reorder(app: "VS Code", .beside(app: "Notes", .after))),
+            ("stack Notes under Safari", .reorder(app: "Notes", .beside(app: "Safari", .below))),
+            ("move this to the front", .reorder(.first)), ("move the Safari window to the end", .reorder(app: "Safari", .last)),
+            ("move this window left", .reorder(.step(.left))), ("swap Safari and Notes", .reorder(app: "Safari", .swap(app: "Notes"))),
+            ("reorder them Slack, Safari, Notes", .order(apps: ["Slack", "Safari", "Notes"])),
+            ("put my apps in this order Safari then Notes", .order(apps: ["Safari", "Notes"])),
+            ("put Slack and Notes first", .order(apps: ["Slack", "Notes"])),
+        ] as [(String, AskAction)] { XCTAssertEqual(writtenRequest(said), action) }
+        for said in [
+            "close everything", "close all apps", "close the terminals", "close my windows", "move Slack to screen 1",
+            "move this to the left monitor", "open Safari", "reorder my windows", "",
+        ] { XCTAssertEqual(writtenRequest(said), nil) }
+        // The model may not add apps to close, nor turn a lost name into the window in use.
+        for fields: [String: Any] in [
+            ["action": "quitApps", "apps": ["Safari", "Mail"]], ["action": "quitApps", "apps": ["all apps"]],
+            ["action": "closeWindow"], ["action": "closeWindow", "app": "Mail"],
+        ] {
+            guard case .explain = resolveAsk(fields, text: "shut everything down, all apps, Safari", displays: 1, pointerDisplay: 1)
+            else { XCTAssertTrue(false); continue }
+        }
+        XCTAssertEqual(
+            resolveAsk(["action": "resizeColumn", "size": "Narrower"], text: "make the Notes window narrower", displays: 1, pointerDisplay: 1),
+            .run(.resize(.narrower, app: "Notes")))
+        XCTAssertEqual(
+            resolveAsk(["action": "resizeColumn", "size": "Wider"], text: "make this wider", displays: 1, pointerDisplay: 1),
+            .run(.resize(.wider)))
+        XCTAssertEqual(
+            askSteps("Open Notes, then put it first and close Slack."), ["Open Notes", "put it first", "close Slack"])
+        XCTAssertEqual(askSteps("open Safari and Notes"), ["open Safari and Notes"])
+        XCTAssertEqual(askSteps("arrange Slack, then Safari and Notes"), ["arrange Slack, then Safari and Notes"])
+        XCTAssertEqual(resolvePronoun("put it first", app: "Notes"), "put Notes first")
+        XCTAssertEqual(askSubject(.open(apps: ["Notes"], display: nil)), "Notes")
+        XCTAssertTrue(spokenNeedsYes(.quit(apps: ["Safari"])) == "quit Safari")
+        XCTAssertTrue(spokenNeedsYes(.closeWindow(), window: "Mail") == "close this window (Mail)")
+        XCTAssertTrue(spokenAnswer("Yes") == .yes && spokenAnswer("never mind") == .no)
+        XCTAssertTrue(spokenAnswer("yes open Safari") == nil && spokenAnswer("") == nil)
+    }
+    do {
+        func strip() -> Workspace {
+            var space = Workspace()
+            space.columns = [["a"], ["b", "c"], ["d"]].enumerated().map { i, ids in Column(width: 400 + Double(i) * 100, tiles: ids.map { Tile($0) }) }
+            return space
+        }
+        var space = strip()
+        XCTAssertTrue(space.trade("a", "d"))
+        XCTAssertEqual(space.windowIDs, ["d", "b", "c", "a"])
+        XCTAssertEqual(space.columns.map(\.width), [600, 500, 400])
+        XCTAssertTrue(space.trade("a", "c"))
+        XCTAssertEqual(space.windowIDs, ["d", "b", "a", "c"])
+        XCTAssertFalse(space.trade("a", "a"))
+        space = strip()
+        XCTAssertTrue(space.bringToFront(["d", "c", "missing"]))
+        XCTAssertEqual(space.windowIDs, ["d", "b", "c", "a"])
+        XCTAssertFalse(space.bringToFront(["d", "b"]))
+        space = strip()
+        XCTAssertTrue(space.carryToEnd("c", first: true))
+        XCTAssertEqual(space.windowIDs, ["c", "a", "b", "d"])
+        XCTAssertTrue(space.carryToEnd("a", first: false))
+        XCTAssertEqual(space.windowIDs, ["c", "b", "d", "a"])
+        XCTAssertFalse(space.carryToEnd("a", first: false))
+        XCTAssertEqual(space.columns.count, 4)
     }
     print("PASS: apps are matched by how people say them; a pause ends a spoken request, and big ones wait for Return")
 }

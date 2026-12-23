@@ -10,10 +10,25 @@ public enum AskAction: Equatable {
     case focus(app: String)
     /// Open apps, or show the windows of those already open. `display` only when a screen was named.
     case open(apps: [String], display: Int?)
-    case move(display: Int)
-    case resize(ColumnResize)
+    /// `app` nil means the window in use, here and below.
+    case move(app: String? = nil, display: Int)
+    case resize(ColumnResize, app: String? = nil)
+    case reorder(app: String? = nil, AskPlace)
+    /// These apps first in their strip, in this order.
+    case order(apps: [String])
+    case closeWindow(app: String? = nil)
+    case quit(apps: [String])
+    case hide(apps: [String])
     case theme(String)
     case undoGrid, pause, guide, performance
+}
+
+/// Where "put Slack left of Safari" or "move this to the front" wants a window.
+public enum AskPlace: Equatable {
+    case step(CarryDirection)
+    case first, last
+    case beside(app: String, Placement)
+    case swap(app: String)
 }
 
 public enum AskOutcome: Equatable {
@@ -23,14 +38,15 @@ public enum AskOutcome: Equatable {
 
 /// The actions the model may choose, in the order its instructions list them.
 public let askActions = [
-    "grid", "desktop", "nextColumn", "previousColumn", "openApps", "focusApp", "moveWindow", "resizeColumn", "theme", "undoGrid", "pause",
+    "grid", "desktop", "nextColumn", "previousColumn", "openApps", "focusApp", "moveWindow", "reorder", "resizeColumn",
+    "closeWindow", "quitApps", "hideApps", "theme", "undoGrid", "pause",
     "guide", "performance", "unknown",
 ]
 public let askThemes = ["Light", "Dark", "Wallpaper"]
 public let askSizes = ["Narrower", "Wider"] + ColumnShare.allCases.map(\.rawValue)
 public let askExamples = [
-    "open Safari and Notes", "3×2 terminals on screen 2", "show the desktop", "focus Safari", "make this half the screen", "move this window to screen 1",
-    "undo that grid",
+    "open Safari and Notes", "3×2 terminals on screen 2", "put Slack before Safari", "move this window to screen 1", "make this half the screen",
+    "open Notes, then put it first",
 ]
 
 /// Check the model's structured answer. Never trust it: unknown actions, missing
@@ -43,6 +59,13 @@ public func resolveAsk(_ fields: [String: Any], text: String = "", displays: Int
         return .explain("There is no screen \(named); this Mac has \(displays).")
     }
     let display = named ?? pointerDisplay
+    // The app the request is about, when it really names one: "this window" has none.
+    let subject = namedApps(["app": fields["app"] ?? ""]).first { mentions(text, app: $0) }
+    // Closing takes only apps that were said, never one the model thought of.
+    func said() -> [String]? {
+        let apps = namedApps(fields)
+        return apps.allSatisfy { mentions(text, app: $0) } ? apps : nil
+    }
     switch action {
     case "grid":
         // A small model can reshape numbers. A written size is read from the text;
@@ -80,20 +103,37 @@ public func resolveAsk(_ fields: [String: Any], text: String = "", displays: Int
             let apps = namedApps(fields)
             if !apps.isEmpty, apps.count <= 10 { return .run(.open(apps: apps, display: named)) }
         }
-        return app.isEmpty ? .explain("Which app should I focus?") : .run(.focus(app: app))
+        return app.isEmpty || !mentions(text, app: app) ? .explain("Which app should I focus?") : .run(.focus(app: app))
     case "moveWindow":
         guard named != nil else { return .explain("Which screen should the window move to?") }
-        return .run(.move(display: display))
+        return .run(.move(app: subject, display: display))
+    case "reorder":
+        // The model only recognises these; where the window goes is read from the words.
+        return .explain("Where should it go? Try “put Slack before Safari”, “move this left” or “move Notes to the front”.")
+    case "closeWindow":
+        // An app that was named but got lost must not close the window in use instead.
+        if subject == nil, !text.isEmpty,
+            text.range(of: #"\b(this|the|current|focused|my)\s+(window|one)\b|\bclose\s+(this|it|that)\b|^\W*close\W*$"#,
+                options: [.regularExpression, .caseInsensitive]) == nil
+        { return .explain("Which window should I close? Say “close this window”, or name an app to quit it.") }
+        return .run(.closeWindow(app: subject))
+    case "quitApps", "hideApps":
+        guard let apps = said(), !apps.isEmpty else {
+            return .explain("Name the apps to \(action == "quitApps" ? "quit" : "hide"), like “\(action == "quitApps" ? "quit" : "hide") Safari and Notes”.")
+        }
+        return .run(action == "quitApps" ? .quit(apps: apps) : .hide(apps: apps))
     case "resizeColumn":
         let size = (fields["size"] as? String ?? "").lowercased()
+        // "Make the Notes window narrower" must not change the window in use.
+        let subject = subject ?? writtenResizeSubject(text)
         // As with grids, a share written in the text wins over the model's.
-        if let written = writtenShare(text) { return .run(.resize(.share(written))) }
-        if size == "narrower" { return .run(.resize(.narrower)) }
-        if size == "wider" { return .run(.resize(.wider)) }
+        if let written = writtenShare(text) { return .run(.resize(.share(written), app: subject)) }
+        if size == "narrower" { return .run(.resize(.narrower, app: subject)) }
+        if size == "wider" { return .run(.resize(.wider, app: subject)) }
         guard let share = ColumnShare.allCases.first(where: { $0.rawValue.lowercased() == size }) else {
             return .explain("Say how wide: wider, narrower, a third, half, two thirds or the whole screen.")
         }
-        return .run(.resize(.share(share)))
+        return .run(.resize(.share(share), app: subject))
     case "theme":
         guard let theme = askThemes.first(where: { $0.lowercased() == (fields["theme"] as? String)?.lowercased() })
         else { return .explain("Kolom has Light, Dark and Wallpaper themes.") }
@@ -103,7 +143,7 @@ public func resolveAsk(_ fields: [String: Any], text: String = "", displays: Int
     case "guide": return .run(.guide)
     case "performance": return .run(.performance)
     default:
-        return .explain("I can open apps, make Terminal grids, scroll, focus apps, move and resize windows and change the theme. Try “3×2 terminals on screen 2”.")
+        return .explain("I can open, quit, hide and focus apps, close, move, reorder and resize windows, make Terminal grids, scroll and change the theme. Try “3×2 terminals on screen 2”.")
     }
 }
 

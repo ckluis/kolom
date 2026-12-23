@@ -154,9 +154,11 @@ extension AppDelegate {
         ask.text = text
         // The window to move is the one focused before this panel took focus.
         let source = model.commandWindow
-        ask.perform = { [weak self] action, done in
+        ask.windowName = source.flatMap { model.windows[$0]?.appName }
+        ask.prepare = { [weak self] in self?.prepareAsk($0) ?? .run($0) }
+        ask.perform = { [weak self] action, opened, done in
             guard let self else { return done(false, "Kolom is not running") }
-            self.performAsk(action, screens: screens, source: source, done: done)
+            self.performAsk(action, screens: screens, source: source, opened: opened, done: done)
         }
         // Only this bar's own panel closes, even if a newer one replaced it.
         ask.onClose = { [weak self, weak ask] ran in
@@ -197,7 +199,7 @@ extension AppDelegate {
         if text.isEmpty { ask.listen() }
     }
     func performAsk(
-        _ action: AskAction, screens: [String], source: String?, done: @escaping (Bool, String) -> Void
+        _ action: AskAction, screens: [String], source: String?, opened: Bool = false, done: @escaping (Bool, String) -> Void
     ) {
         func display(_ number: Int) -> DisplayModel? {
             screens.indices.contains(number - 1) ? model.displays.first { $0.id == screens[number - 1] } : nil
@@ -240,31 +242,189 @@ extension AppDelegate {
             model.navigate(next ? 1 : -1)
             return done(true, next ? "Next column on \(d.name)" : "Previous column on \(d.name)")
         case .focus(let app):
-            let needle = app.lowercased()
-            let ordered = model.displays.flatMap { model.workspaces[$0.id]?.windowIDs ?? [] }
-            guard let id = ordered.first(where: { model.windows[$0]?.appName.lowercased().contains(needle) == true })
-            else { return done(false, "No \(app) window is in Kolom's columns right now.") }
-            model.focus(id)
-            return done(true, "Focused \(model.windows[id]?.appName ?? app)")
+            findWindow(app, or: nil, waiting: opened) { id, problem in
+                guard let id else { return done(false, problem) }
+                self.model.focus(id)
+                done(true, "Focused \(self.model.windows[id]?.appName ?? app)")
+            }
         case .open(let apps, let number):
             if let number, display(number) == nil { return done(false, "That screen is not connected.") }
             openApps(apps, on: number.flatMap(display), done: done)
-        case .move(let number):
+        case .move(let app, let number):
             guard let d = display(number) else { return done(false, "That screen is not connected.") }
-            guard let source, let window = model.windows[source] else { return done(false, "There is no focused window to move.") }
-            guard model.displayForWindow(source)?.id != d.id else { return done(false, "\(window.appName) is already on \(d.name).") }
-            model.transfer(source, to: d.id)
-            return done(true, "Moved \(window.appName) to \(d.name)")
-        case .resize(let resize):
-            guard let source, let window = model.windows[source] else { return done(false, "There is no focused window to resize.") }
-            guard model.resizeColumn(source, resize) else { return done(false, "\(window.appName) already has that width.") }
-            return done(true, "Resized \(window.appName)")
+            findWindow(app, or: source, waiting: opened) { id, problem in
+                guard let id, let window = self.model.windows[id] else { return done(false, problem) }
+                guard self.model.displayForWindow(id)?.id != d.id else { return done(true, "\(window.appName) is already on \(d.name)") }
+                self.model.transfer(id, to: d.id)
+                done(true, "Moved \(window.appName) to \(d.name)")
+            }
+        case .resize(let resize, let app):
+            findWindow(app, or: source, waiting: opened) { id, problem in
+                guard let id, let window = self.model.windows[id] else { return done(false, problem) }
+                guard self.model.resizeColumn(id, resize) else { return done(true, "\(window.appName) already has that width") }
+                done(true, "Resized \(window.appName)")
+            }
+        case .reorder(let app, let place):
+            findWindow(app, or: source, waiting: opened) { id, problem in
+                guard let id else { return done(false, problem) }
+                self.reorder(id, place, waiting: opened, done: done)
+            }
+        case .order(let apps):
+            findWindows(apps, waiting: opened) { ids, problem in
+                guard let ids else { return done(false, problem) }
+                // Each display keeps its own strip: the order holds on each.
+                var changed = false
+                for d in self.model.displays where self.model.workspaces[d.id]?.bringToFront(ids) == true { changed = true }
+                self.model.focus(ids[0])
+                let names = ids.compactMap { self.model.windows[$0]?.appName }.formatted(.list(type: .and))
+                done(true, changed ? "In order: \(names)" : "\(names) already were in that order")
+            }
+        case .closeWindow(let app):
+            findWindow(app, or: source, waiting: opened, only: true) { id, problem in
+                guard let id, let window = self.model.windows[id] else { return done(false, problem) }
+                self.model.close(id)
+                self.wait(3, until: { self.model.windows[id] == nil }) { closed in
+                    if !closed { self.model.focus(id) }
+                    done(closed, closed ? "Closed a \(window.appName) window" : "\(window.appName) has not closed that window. It may be asking about it")
+                }
+            }
+        case .quit(let apps):
+            let running = Self.quittableApps().filter { apps.contains($0.localizedName ?? "") }
+            guard !running.isEmpty else { return done(false, "\(apps.formatted(.list(type: .and))) already quit") }
+            // The normal quit: an app with unsaved work asks first.
+            running.forEach { $0.terminate() }
+            wait(5, until: { running.allSatisfy(\.isTerminated) }) { _ in
+                let left = running.filter { !$0.isTerminated }
+                guard let first = left.first else { return done(true, "Quit \(apps.formatted(.list(type: .and)))") }
+                first.activate()
+                let names = left.compactMap(\.localizedName).formatted(.list(type: .and))
+                done(false, "\(names) has not quit yet. It may be asking you something")
+            }
+        case .hide(let apps):
+            let running = Self.quittableApps().filter { apps.contains($0.localizedName ?? "") }
+            running.forEach { $0.hide() }
+            done(!running.isEmpty, running.isEmpty ? "\(apps.formatted(.list(type: .and))) is not open" : "Hid \(apps.formatted(.list(type: .and)))")
         case .undoGrid:
             let reply = agent?.undoLatestForUser() ?? [:]
             guard reply["ok"] as? Bool == true else { return done(false, reply["error"] as? String ?? "Nothing to undo.") }
             return done(true, "Removed the last grid from the layout; its Terminal windows stay open")
         default: done(false, "")
         }
+    }
+    func reorder(_ id: String, _ place: AskPlace, waiting: Bool, done: @escaping (Bool, String) -> Void) {
+        guard let home = model.displayForWindow(id)?.id, let before = model.workspaces[home] else {
+            return done(false, "That window is not in a strip.")
+        }
+        let name = model.windows[id]?.appName ?? "the window"
+        func report(_ moved: Bool, _ words: String) {
+            if moved { model.focus(id) }
+            done(true, moved ? "Moved \(name) \(words)" : "\(name) is already there")
+        }
+        switch place {
+        case .step(let direction): report(model.workspaces[home]?.carry(id, direction) == true, direction.rawValue)
+        case .first: report(model.workspaces[home]?.carryToEnd(id, first: true) == true, "to the front")
+        case .last: report(model.workspaces[home]?.carryToEnd(id, first: false) == true, "to the end")
+        case .swap(let app):
+            findWindow(app, or: nil, waiting: waiting) { other, problem in
+                guard let other, other != id else { return done(false, problem) }
+                guard self.model.displayForWindow(other)?.id == home else {
+                    return done(false, "\(name) and \(app) are on different screens. Move one over first.")
+                }
+                let swapped = self.model.workspaces[home]?.trade(id, other) == true
+                if swapped { self.model.focus(id) }
+                done(swapped, swapped ? "Swapped \(name) and \(self.model.windows[other]?.appName ?? app)" : "They could not trade places.")
+            }
+        case .beside(let app, let side):
+            findWindow(app, or: nil, waiting: waiting) { target, problem in
+                guard let target, target != id else { return done(false, problem) }
+                self.model.move(id, to: target, placement: side)
+                let other = self.model.windows[target]?.appName ?? app
+                guard let there = self.model.displayForWindow(target)?.id, let space = self.model.workspaces[there],
+                    let a = space.columnIndex(id), let b = space.columnIndex(target)
+                else { return done(false, "\(name) could not go there.") }
+                if side == .above || side == .below, a != b {
+                    return done(true, "\(other)'s column is full, so \(name) is beside it")
+                }
+                let same = there == home && space.matchesIgnoringOffset(before)
+                done(true, same ? "\(name) is already there" : "Put \(name) \(side.rawValue) \(other)")
+            }
+        }
+    }
+    /// Quitting and hiding take apps that are open, by the name macOS shows, so what is
+    /// asked and what happens are the same. Unless every name fits, nothing happens.
+    func prepareAsk(_ action: AskAction) -> AskOutcome {
+        func open(_ names: [String]) -> (found: [String], problem: String?) {
+            let running = Self.quittableApps().compactMap(\.localizedName)
+            var found: [String] = [], missing: [String] = []
+            for name in names {
+                if let app = matchApp(name, in: running) {
+                    if !found.contains(app) { found.append(app) }
+                } else {
+                    missing.append(name)
+                }
+            }
+            return (found, missing.isEmpty ? nil : "\(missing.formatted(.list(type: .and))) \(missing.count == 1 ? "is" : "are") not open.")
+        }
+        switch action {
+        case .quit(let names):
+            let (found, problem) = open(names)
+            return problem.map { .explain($0) } ?? .run(.quit(apps: found))
+        case .hide(let names):
+            let (found, problem) = open(names)
+            return problem.map { .explain($0) } ?? .run(.hide(apps: found))
+        default: return .run(action)
+        }
+    }
+    /// Open apps with windows, without Kolom itself and Finder.
+    static func quittableApps() -> [NSRunningApplication] {
+        NSWorkspace.shared.runningApplications.filter {
+            $0.activationPolicy == .regular && $0.processIdentifier != getpid() && $0.bundleIdentifier != "com.apple.finder"
+        }
+    }
+    /// The window a request means: an app's, the one in use first, or `source` when no
+    /// app was named. `only`: refuse to choose between several, for closing.
+    func findWindow(
+        _ app: String?, or source: String?, waiting: Bool, only: Bool = false, found: @escaping (String?, String) -> Void
+    ) {
+        guard let app else {
+            let known = source.flatMap { model.windows[$0] == nil ? nil : $0 }
+            return found(known, known == nil ? "There is no window in use." : "")
+        }
+        func candidates() -> [String] {
+            let ids = model.displays.flatMap { model.workspaces[$0.id]?.windowIDs ?? [] }.filter { model.windows[$0] != nil }
+            guard let name = matchApp(app, in: Array(Set(ids.compactMap { model.windows[$0]?.appName }))) else { return [] }
+            return ids.filter { model.windows[$0]?.appName == name }
+        }
+        // An app opened a step ago shows its window when it is ready.
+        wait(waiting ? 8 : 0, until: { !candidates().isEmpty }) { _ in
+            let ids = candidates()
+            guard let first = ids.first else { return found(nil, "No \(app) window is in Kolom's columns right now.") }
+            if only, ids.count > 1 {
+                return found(nil, "\(app) has \(ids.count) windows. Focus the one to close, then say “close this window”.")
+            }
+            found(ids.first { $0 == self.model.lastFocusedWindow } ?? first, "")
+        }
+    }
+    private func findWindows(_ apps: [String], waiting: Bool, found: @escaping ([String]?, String) -> Void) {
+        var ids: [String] = []
+        func next(_ index: Int) {
+            guard index < apps.count else { return found(ids, "") }
+            findWindow(apps[index], or: nil, waiting: waiting) { id, problem in
+                guard let id else { return found(nil, problem) }
+                if !ids.contains(id) { ids.append(id) }
+                next(index + 1)
+            }
+        }
+        next(0)
+    }
+    private func wait(_ seconds: TimeInterval, until ready: @escaping () -> Bool, then: @escaping (Bool) -> Void) {
+        let end = Date().addingTimeInterval(seconds)
+        func check() {
+            if ready() { return then(true) }
+            guard Date() < end else { return then(false) }
+            DispatchQueue.main.asyncAfter(deadline: .now() + 0.15) { check() }
+        }
+        check()
     }
     func dismissPalette() {
         palette?.orderOut(nil)

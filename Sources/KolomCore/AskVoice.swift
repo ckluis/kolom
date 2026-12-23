@@ -41,15 +41,31 @@ public struct VoiceTurn {
     }
 }
 
-/// Speech can be misheard, and a room can be overheard. What would disturb the
-/// whole desk waits for Return when it was spoken; the text says what will happen.
-public func spokenNeedsReturn(_ action: AskAction) -> String? {
+/// Speech can be misheard, and a room can be overheard. What closes something or
+/// disturbs the whole desk waits for a yes when it was spoken; the text says what
+/// will happen.
+public func spokenNeedsYes(_ action: AskAction, window: String? = nil) -> String? {
     switch action {
     case .pause: "pause Kolom and put every window back"
     case .undoGrid: "undo the last grid"
     case .grid(let columns, let rows, _) where columns * rows > 12: "open \(columns * rows) Terminal windows"
+    case .quit(let apps): "quit \(spokenList(apps))"
+    case .closeWindow(let app): app.map { "close the \($0) window" } ?? "close this window" + (window.map { " (\($0))" } ?? "")
     default: nil
     }
+}
+
+/// The answer to such a question. Only a bare yes counts; other words are a new request.
+public enum SpokenAnswer { case yes, no }
+public func spokenAnswer(_ text: String) -> SpokenAnswer? {
+    let words = text.lowercased().split(whereSeparator: { !$0.isLetter }).joined(separator: " ")
+    if ["yes", "yes please", "yep", "yeah", "do it", "go ahead", "confirm", "ok", "okay", "sure"].contains(words) { return .yes }
+    if ["no", "nope", "no thanks", "cancel", "stop", "never mind", "nevermind", "don t"].contains(words) { return .no }
+    return nil
+}
+
+public func spokenList(_ names: [String]) -> String {
+    names.count < 3 ? names.joined(separator: " and ") : names.dropLast().joined(separator: ", ") + " and " + names.last!
 }
 
 /// The installed app a person means by `name`: "Chrome" is Google Chrome, "VS Code"
@@ -81,7 +97,7 @@ public func matchApp(_ name: String, in installed: [String]) -> String? {
     return alike.count == 1 ? alike[0].name : nil
 }
 
-private func appWords(_ name: String) -> [String] {
+func appWords(_ name: String) -> [String] {
     var words = name.folding(options: [.caseInsensitive, .diacriticInsensitive], locale: nil).lowercased()
         .split(whereSeparator: { !$0.isLetter && !$0.isNumber }).map(String.init)
     if words.last == "app", words.count > 1 { words.removeLast() }

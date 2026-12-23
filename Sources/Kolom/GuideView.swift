@@ -148,7 +148,7 @@ struct GuideView: View {
         card("Try one", symbol: "sparkles") {
             examples([
                 "3×2 terminals on screen \(screens.count > 1 ? 2 : 1)", "open Safari and Notes", "8 terminals", "show the desktop",
-                "focus Safari", "next column", "make this half the screen", "move this window to screen 1", "dark theme", "undo that grid",
+                "focus Safari", "put Slack before Safari", "close Notes", "open Notes, then put it first", "next column", "make this half the screen", "move this window to screen 1", "dark theme", "undo that grid",
             ])
         }
         card("Your screens", symbol: "display.2") {
@@ -159,6 +159,7 @@ struct GuideView: View {
         }
         card("Talk or type", symbol: "mic") {
             Text("The bar listens when it opens. Say what you want and stop talking; it runs. Typing closes the microphone.")
+            Text("Before it closes or quits something you asked for out loud, it asks. Say yes or press Return.")
             Text("The microphone button in the bar switches listening off, and on again.").foregroundStyle(.secondary)
         }
         note("Kolom checks every answer before it runs: sizes you type are kept exactly, grids stop at 60 windows, and anything it is unsure of is explained instead of guessed.")

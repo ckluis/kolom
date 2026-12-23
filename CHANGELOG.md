@@ -1,7 +1,9 @@
 ## 0.2.40 — 2026-12-23
 
-- **Talk to Ask Kolom.** The bar (⌥K) listens as soon as it opens: say what you want, stop talking, and it runs. Typing closes the microphone, and so do 8 seconds of silence. Pausing Kolom, undoing a grid and grids of more than 12 windows wait for Return when spoken. The microphone button switches listening off for good. Speech becomes text on your Mac with Apple's on-device model (macOS 26); macOS asks for the microphone the first time.
+- **Talk to Ask Kolom.** The bar (⌥K) listens as soon as it opens: say what you want, stop talking, and it runs. Typing closes the microphone, and so do 8 seconds of silence. Closing, quitting, pausing, undoing a grid and grids of more than 12 windows ask first when spoken: say yes or press Return. The microphone button switches listening off for good. Speech becomes text on your Mac with Apple's on-device model (macOS 26); macOS asks for the microphone the first time.
 - **Open apps by asking.** "Open Safari and Notes" opens both, or shows the windows they already have; "on screen 2" puts them there. Short names work: Chrome, VS Code, Zoom.
+- **Close, hide and rearrange by asking.** "Close Slack and Notes" quits them the normal way, so an app with unsaved work still asks; "close this window" closes one. "Put Slack before Safari", "stack Notes under Safari", "swap Mail and Notes", "move this to the front" and "arrange Slack, Safari, Notes" reorder the strip. "Move Slack to screen 1" and "make Safari half the screen" now work for a named app; they used to change the window in use.
+- **Several steps at once**: "open Notes, then put it first". Kolom understands every step before it runs the first.
 
 ## 0.2.39 — 2026-12-22
 

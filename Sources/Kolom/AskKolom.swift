@@ -53,8 +53,12 @@ enum AskInterpreter {
             "open Safari and Notes" means apps ["Safari", "Notes"]. Keep each app's full name together. \
             Set display too when a screen is named: "open Notes on the left monitor" has display 1.
             focusApp: bring one app's window into view, for "focus", "go to" or "show"; set app to the app name.
-            moveWindow: move the focused window to another screen; set display.
-            resizeColumn: change the focused window's width. Set size to Narrower or Wider, or to the share of \
+            moveWindow: move a window to another screen; set display, and app if an app is named.
+            reorder: change where a window sits among the others: before, after, left, right, above, below, first, last, swap.
+            closeWindow: close one window, only when the request says "window" or "this"; set app if an app is named.
+            quitApps: close or quit apps by name: "close Safari", "quit Slack and Notes". Set apps.
+            hideApps: hide apps by name. Set apps.
+            resizeColumn: change a window's width; set app if an app is named. Set size to Narrower or Wider, or to the share of \
             the screen asked for: Quarter, Third, Half, TwoThirds, ThreeQuarters or Full ("fill the screen").
             theme: set theme to Light, Dark or Wallpaper.
             undoGrid: remove the last grid. pause: pause Kolom and put every window back.
@@ -116,20 +120,26 @@ final class AskModel: ObservableObject {
     let unavailable = AskInterpreter.unavailableReason
     /// Runs a checked action and calls back with whether it worked and what
     /// happened; grids call back once their windows are verified.
-    var perform: (AskAction, @escaping (Bool, String) -> Void) -> Void = { _, done in done(false, "") }
+    /// `opened`: an earlier step opened apps, whose windows may take a moment.
+    var perform: (_ action: AskAction, _ opened: Bool, _ done: @escaping (Bool, String) -> Void) -> Void = { _, _, done in done(false, "") }
     /// Removes the panel; `ran` is true when an action completed.
     var onClose: (_ ran: Bool) -> Void = { _ in }
     let voice = VoiceInput()
-    /// Spoken, understood, and waiting for Return.
-    private var pending: (text: String, action: AskAction)?
+    /// Spoken, understood, and waiting for a yes or Return.
+    private var pending: (text: String, actions: [AskAction])?
+    /// The app of the window in use before the bar opened, for questions about it.
+    var windowName: String?
+    /// Replaces names said with the apps meant, before anything is asked or run.
+    var prepare: (AskAction) -> AskOutcome = { .run($0) }
     private var task: Task<Void, Never>?
     private var closed = false
     init(screens: [String], screenNames: [String], pointer: Int) {
         self.screens = screens
         self.screenNames = screenNames
         self.pointer = pointer
-        voice.heard = { [weak self] words in self?.text = words }
-        voice.finished = { [weak self] in self?.submit(spoken: true) }
+        // While a question waits, the request stays in the bar and only the answer is heard.
+        voice.heard = { [weak self] words in if self?.pending == nil { self?.text = words } }
+        voice.finished = { [weak self] in self?.spoke() }
     }
     /// Starts listening, unless a request is running or listening is switched off.
     func listen() {
@@ -151,8 +161,30 @@ final class AskModel: ObservableObject {
     }
     /// The keyboard wins: words that did not come from the microphone close it.
     func textChanged() {
-        if voice.active, text != voice.words { voice.stop() }
-        if let pending, pending.text != text { self.pending = nil }
+        if let pending {
+            guard pending.text != text else { return }
+            self.pending = nil
+            phase = .idle
+            voice.stop()
+        } else if voice.active, text != voice.words {
+            voice.stop()
+        }
+    }
+    private func spoke() {
+        guard let waiting = pending else { return submit(spoken: true) }
+        switch spokenAnswer(voice.words) {
+        case .yes:
+            pending = nil
+            run(waiting.actions)
+        case .no:
+            pending = nil
+            phase = .info("Cancelled. Nothing was changed.")
+        case nil:
+            // Something else was said: a new request, not a yes.
+            pending = nil
+            text = voice.words
+            submit(spoken: true)
+        }
     }
     var busy: Bool {
         if case .working = phase { return true }
@@ -164,24 +196,48 @@ final class AskModel: ObservableObject {
         guard !request.isEmpty, !busy, unavailable == nil else { return }
         if !spoken, let pending, pending.text == text {
             self.pending = nil
-            return run(pending.action)
+            return run(pending.actions)
         }
         phase = .thinking
         task = Task { @MainActor [weak self] in
             guard let self else { return }
             do {
-                let fields = try await AskInterpreter.interpret(request, screens: self.screenNames, pointer: self.pointer)
-                // Escape while the model was thinking cancels the request: nothing runs.
-                guard !Task.isCancelled, !self.closed else { return }
-                switch resolveAsk(fields, text: request, displays: self.screens.count, pointerDisplay: self.pointer) {
-                case .explain(let message): self.phase = .info(message)
-                case .run(let action):
-                    if spoken, let effect = spokenNeedsReturn(action) {
-                        self.pending = (self.text, action)
-                        self.phase = .info("Press Return to \(effect).")
+                // Every step is understood before the first one runs.
+                let steps = askSteps(request)
+                guard steps.count <= 6 else {
+                    self.phase = .info("That is more than 6 steps. Try fewer at once.")
+                    return
+                }
+                var actions: [AskAction] = []
+                var app: String?
+                for step in steps {
+                    let step = resolvePronoun(step, app: app)
+                    var outcome: AskOutcome
+                    if let written = writtenRequest(step) {
+                        outcome = .run(written)
                     } else {
-                        self.run(action)
+                        let fields = try await AskInterpreter.interpret(step, screens: self.screenNames, pointer: self.pointer)
+                        // Escape while the model was thinking cancels the request: nothing runs.
+                        guard !Task.isCancelled, !self.closed else { return }
+                        outcome = resolveAsk(fields, text: step, displays: self.screens.count, pointerDisplay: self.pointer)
                     }
+                    if case .run(let action) = outcome { outcome = self.prepare(action) }
+                    switch outcome {
+                    case .explain(let message):
+                        self.phase = .info(steps.count > 1 ? "“\(step)”: \(message) Nothing was done." : message)
+                        return
+                    case .run(let action):
+                        actions.append(action)
+                        app = askSubject(action) ?? app
+                    }
+                }
+                let effects = spoken ? actions.compactMap { spokenNeedsYes($0, window: self.windowName) } : []
+                if effects.isEmpty {
+                    self.run(actions)
+                } else {
+                    self.pending = (self.text, actions)
+                    self.phase = .info("Say yes or press Return to \(spokenList(effects)).")
+                    if VoiceInput.wanted { self.voice.start() }
                 }
             } catch {
                 guard !self.closed else { return }
@@ -189,17 +245,33 @@ final class AskModel: ObservableObject {
             }
         }
     }
-    private func run(_ action: AskAction) {
-        phase = .working(Self.describe(action))
-        perform(action) { [weak self] ok, message in
-            guard let self, !self.closed else { return }
-            self.phase = ok ? .done(message) : .info(message)
-            if ok {
-                DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { [weak self] in
+    /// Runs the steps in turn; the first that fails ends it, and says what was done.
+    private func run(_ actions: [AskAction]) {
+        var results: [String] = []
+        var opened = false
+        func next(_ index: Int) {
+            guard index < actions.count else {
+                let message = results.joined(separator: ". ")
+                phase = .done(message)
+                DispatchQueue.main.asyncAfter(deadline: .now() + (results.count > 1 ? 2.2 : 1.2)) { [weak self] in
                     if self?.phase == .done(message) { self?.dismiss(ran: true) }
                 }
+                return
+            }
+            phase = .working(Self.describe(actions[index]))
+            perform(actions[index], opened) { [weak self] ok, message in
+                // Escape between steps stops the rest.
+                guard let self, !self.closed else { return }
+                results.append(message)
+                guard ok else {
+                    self.phase = .info(results.joined(separator: ". "))
+                    return
+                }
+                if case .open = actions[index] { opened = true }
+                next(index + 1)
             }
         }
+        next(0)
     }
     func dismiss(ran: Bool = false) {
         guard !closed else { return }
@@ -213,6 +285,7 @@ final class AskModel: ObservableObject {
         case .grid(let columns, let rows, _): "Opening a \(columns)×\(rows) Terminal grid…"
         case .undoGrid: "Undoing the last grid…"
         case .open(let apps, _): "Opening \(apps.formatted(.list(type: .and)))…"
+        case .quit(let apps): "Quitting \(apps.formatted(.list(type: .and)))…"
         default: "Working…"
         }
     }

@@ -355,7 +355,7 @@ final class SmokeTest {
         }), let handle = delegate.resizePanels["width-" + column.id.uuidString]?.contentView as? ResizeHandle
         else { return "no handle to try" }
         guard handle.value?() == column.width else { return "the handle reports another width" }
-        return checkFrozenCards() ?? checkGaps()
+        return checkFrozenCards() ?? checkGaps() ?? checkAsk()
     }
     /// An app that stops answering has a card in each of its places in view, and none after.
     private func checkFrozenCards() -> String? {
@@ -374,6 +374,40 @@ final class SmokeTest {
         guard places > 0, shown == places else { return "\(shown) cards for \(places) frozen windows in view" }
         guard delegate.frozenPanels.isEmpty else { return "a card stayed after the app answered" }
         return failed
+    }
+    /// What Ask Kolom does with the made-up strip: finds windows by app and moves them.
+    private func checkAsk() -> String? {
+        guard let d = model.displays.first, let ids = model.workspaces[d.id]?.columns.compactMap({ $0.tiles.first?.id }), ids.count == 6
+        else { return "ask: no strip" }
+        for (id, name) in zip(ids, ["Safari", "Notes", "Slack", "Mail", "Visual Studio Code", "cmux"]) {
+            guard let w = model.windows[id] else { continue }
+            model.windows[id] = NativeWindow(
+                id: id, pid: w.pid, element: w.element, title: w.title, appName: name, bundleID: w.bundleID, icon: w.icon,
+                frame: w.frame, minimized: false)
+        }
+        func order() -> [String] { model.workspaces[d.id]?.columns.compactMap { model.windows[$0.tiles[0].id]?.appName } ?? [] }
+        func ask(_ text: String) -> String {
+            guard case .reorder(let app, let place) = writtenRequest(text) else { return "not understood" }
+            var said = "no answer"
+            delegate.findWindow(app, or: ids[0], waiting: false) { id, problem in
+                guard let id else { said = problem; return }
+                self.delegate.reorder(id, place, waiting: false) { said = "\($0) \($1)" }
+            }
+            return said
+        }
+        for (text, answer, expected) in [
+            ("put Mail before Notes", "true Put Mail before Notes", ["Safari", "Mail", "Notes", "Slack", "Visual Studio Code", "cmux"]),
+            ("move VS Code to the front", "true Moved Visual Studio Code to the front", ["Visual Studio Code", "Safari", "Mail", "Notes", "Slack", "cmux"]),
+            ("move this right", "true Moved Safari right", ["Visual Studio Code", "Mail", "Safari", "Notes", "Slack", "cmux"]),
+            ("swap Mail and Commux", "true Swapped Mail and cmux", ["Visual Studio Code", "cmux", "Safari", "Notes", "Slack", "Mail"]),
+            ("stack Notes under Safari", "true Put Notes below Safari", ["Visual Studio Code", "cmux", "Safari", "Slack", "Mail"]),
+            ("move Mail to the end", "true Mail is already there", ["Visual Studio Code", "cmux", "Safari", "Slack", "Mail"]),
+            ("put Photoshop first", "No Photoshop window is in Kolom's columns right now.", ["Visual Studio Code", "cmux", "Safari", "Slack", "Mail"]),
+        ] {
+            let said = ask(text)
+            guard said == answer, order() == expected else { return "ask “\(text)”: \(said) · \(order())" }
+        }
+        return nil
     }
     private static func processorTime() -> Double {
         var usage = rusage()

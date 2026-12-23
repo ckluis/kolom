@@ -51,6 +51,43 @@ extension Workspace {
         focus = id
         return true
     }
+    /// Two windows trade places, wherever they are in the strip.
+    @discardableResult public mutating func trade(_ a: String, _ b: String) -> Bool {
+        guard a != b, let c = columnIndex(a), let d = columnIndex(b),
+            let t = columns[c].tiles.firstIndex(where: { $0.id == a }), let u = columns[d].tiles.firstIndex(where: { $0.id == b })
+        else { return false }
+        if columns[c].tiles.count == 1, columns[d].tiles.count == 1, columns[c].gridID == nil, columns[d].gridID == nil {
+            columns.swapAt(c, d)  // each keeps its width
+        } else {
+            swapIDs((c, t), (d, u))
+        }
+        focus = a
+        return true
+    }
+    /// Puts the columns of these windows first, in this order; a stack stays together.
+    /// Columns of a grid stay where they are. Returns false when nothing changes.
+    @discardableResult public mutating func bringToFront(_ ids: [String]) -> Bool {
+        let before = columns.map(\.id)
+        var front: [Column] = []
+        for id in ids {
+            guard let c = columnIndex(id), columns[c].gridID == nil else { continue }
+            front.append(columns.remove(at: c))
+        }
+        columns.insert(contentsOf: front, at: 0)
+        return columns.map(\.id) != before
+    }
+    /// Takes a window to the first or last place of the strip, out of its stack.
+    @discardableResult public mutating func carryToEnd(_ id: String, first: Bool) -> Bool {
+        guard let c = columnIndex(id), let t = columns[c].tiles.firstIndex(where: { $0.id == id }) else { return false }
+        guard columns[c].tiles.count > 1 || c != (first ? 0 : columns.count - 1) else { return false }
+        var column = Column(width: columns[c].width, tiles: [Tile(id)])
+        column.ownWidth = columns[c].ownWidth
+        columns[c].tiles.remove(at: t)
+        columns.removeAll { $0.tiles.isEmpty }
+        columns.insert(column, at: first ? 0 : columns.count)
+        focus = id
+        return true
+    }
     /// Two windows trade places; each place keeps its size.
     private mutating func swapIDs(_ a: (Int, Int), _ b: (Int, Int)) {
         let id = columns[a.0].tiles[a.1].id
