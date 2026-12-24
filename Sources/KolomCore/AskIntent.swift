@@ -31,6 +31,19 @@ public enum AskAction: Equatable {
     /// A window found by its title, which only the check before running can name.
     case closeTitled(id: String, title: String)
     case check(MacQuestion)
+    // Of windows the model picked from those that are open, by their ids.
+    /// Next to each other, sharing the screen, or in one column.
+    case gather([String], stacked: Bool)
+    /// Every app's windows together, at sizes that fit.
+    case tidy(display: Int?)
+    case show(String)
+    case place([String], first: Bool)
+    case put([String], beside: String, after: Bool)
+    case trade(String, String)
+    case sizes([String], ColumnResize)
+    case send([String], display: Int)
+    case closeWindows([String])
+    case answer(String)
 }
 
 /// Where "put Slack left of Safari" or "move this to the front" wants a window.

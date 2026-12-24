@@ -7,6 +7,8 @@ enum MacCheckup {
     static func read(stopped: [String], done: @escaping (MacReading) -> Void) {
         let monitor = ResourceMonitor.shared
         let (apps, labels, _) = ResourceMonitor.runningApps()
+        // Only open apps: a database that runs by itself is measured, never offered.
+        let quittable = Set(AppDelegate.quittableApps().compactMap(\.localizedName))
         let memory = monitor.memory ?? 0, processor = monitor.cpu ?? 0
         DispatchQueue.global(qos: .userInitiated).async {
             let sampler = ProcessResourceSampler()
@@ -19,7 +21,7 @@ enum MacCheckup {
                 apps: nodes.filter { $0.kind == .app || $0.kind == .system }.map { node in
                     MacReading.App(
                         name: node.title, memory: node.memory ?? 0, processor: node.cpu ?? 0,
-                        canQuit: node.kind == .app && node.stoppable, sessions: sessions(node))
+                        canQuit: node.kind == .app && node.stoppable && quittable.contains(node.title), sessions: sessions(node))
                 })
             DispatchQueue.main.async { done(reading) }
         }

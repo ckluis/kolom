@@ -62,6 +62,9 @@ public func writtenRequest(_ text: String) -> AskAction? {
 /// "Open Notes, then put it first" is two requests, each understood by itself: a
 /// small model is far better at one thing at a time.
 public func askSteps(_ text: String) -> [String] {
+    // "No, put it back" starts with an answer to what was done, not with a step.
+    let text = text.replacingOccurrences(
+        of: #"^\W*(?:(?:no|nah|nope|oh|ok|okay|actually|wait|hey|oops|alright|kolom)\b[\s,.!]+)+(?=\w)"#, with: "", options: [.regularExpression, .caseInsensitive])
     // "Arrange Safari, then Notes" is one.
     if case .order = writtenRequest(text) { return [text] }
     let verbs = "open|launch|close|quit|hide|focus|move|put|show|make|swap|stack|go to|undo|redo|pause|save|set up|find"
