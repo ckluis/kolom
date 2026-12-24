@@ -42,6 +42,8 @@ func planChecks() {
         resolvePlan(["steps": [settle(action, text, desk: desk).merging(more) { a, _ in a }]], text: text, desk: desk)
     }
     XCTAssertEqual(plan("stack", "stack the terminals", on: desk).actions, [.gather(["server", "shell"], stacked: true)])
+    XCTAssertEqual(plan("stack", "put the text editors next to each other", on: desk).actions, [.gather(["notes", "todo"], stacked: false)])
+    XCTAssertEqual(plan("stack", "stack the text editors next to Slack", on: desk).actions.count, 1)
     XCTAssertEqual(plan("putBefore", "put the text editors next to each other", on: desk).actions, [.gather(["notes", "todo"], stacked: false)])
     XCTAssertEqual(plan("resize", "make the code as big as possible", on: desk).actions, [.sizes(["code"], .share(.full))])
     XCTAssertEqual(plan("putAfter", "send slack to the other screen", on: desk).actions, [.send(["slack"], display: 2)])

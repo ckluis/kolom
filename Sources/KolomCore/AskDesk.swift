@@ -115,6 +115,8 @@ public func settle(_ chosen: String, _ text: String, desk: AskDesk) -> [String: 
         AskWords.has(text, #"\b(move|put|send|bring|throw|get|take|shift|drag)\b"#) { action = "moveToScreen" }
     if ["putBefore", "putAfter", "moveToFront", "swap", "show"].contains(action), named.count > 1,
         AskWords.has(text, #"\b(each other|one another|side by side|together)\b"#) { action = "sideBySide" }
+    // Next to each other is not on top of each other.
+    if action == "stack", named.count > 1, AskWords.has(text, #"\b(next to|beside|side by side)\b"#), !AskWords.has(text, #"\b(stack\w*|top|under\w*|above|below|column)\b"#) { action = "sideBySide" }
     // "Two terminals please" wants new ones; "the two terminals" are there.
     if AskWords.has(text, #"^\W*((give me|open|make|start|i need|i want|get me|launch)\s+)?(\d+|two|three|four|five|six|seven|eight|nine|ten|twelve)\s+(new |more )?(terminals?|shells?)\b"#) { action = "terminals" }
     // An app that is open is shown.

@@ -148,6 +148,12 @@ extension KolomController {
         }
     }
     func restoreSession(completion: (() -> Void)? = nil) {
+        // A smoke run may stand beside a working Kolom, whose parked windows would look
+        // lost to it. It never moved any window itself.
+        guard !SmokeMode.active else {
+            completion?()
+            return
+        }
         guard !restoring else {
             completion?()
             return
