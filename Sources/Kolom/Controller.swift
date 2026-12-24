@@ -251,6 +251,9 @@ final class KolomController: ObservableObject {
     /// Whether the periodic check must ask every app about its windows, or can stop
     /// at the WindowServer's list, which is much cheaper to read.
     var quietGate = QuietGate()
+    /// Alerts that opened behind other windows.
+    var alertWatch = AlertWatch()
+    var alertsSeen = Date.distantPast
     /// The last pass left a window's size or place undecided: it was skipped, is
     /// settling, or is being retried.
     var geometryUndecided = true
@@ -259,7 +262,7 @@ final class KolomController: ObservableObject {
         // Waiting on time alone; nothing on screen need change for these.
         let pending =
             geometryUndecided || !bridge.unresponsivePIDs.isEmpty || !bridge.writeFailures.isEmpty
-            || !startupHold.waiting.isEmpty || absence.isCounting(now: now)
+            || !startupHold.waiting.isEmpty || alertWatch.isWaiting || absence.isCounting(now: now)
         return quietGate.needsPass(
             bridge.desktopSignature(), at: now, pending: pending, scrolling: Date() < scrollingUntil)
     }
@@ -744,7 +747,31 @@ final class KolomController: ObservableObject {
                 bridge.focus(window)
             }
         }
+        bringAlertsForward()
         writeLiveState()
+    }
+    /// An alert that opened behind the columns comes to the front, once.
+    func bringAlertsForward() {
+        // Another Space brings its own windows into view, and so does waking up; those did
+        // not just open.
+        if lastSpaceChange > alertsSeen || Date().timeIntervalSince(alertsSeen) > QuietGate.longest + 5 {
+            alertWatch.reset()
+        }
+        alertsSeen = Date()
+        let managed = Set(windows.values.compactMap { windowServerNumber(fromID: $0.id, pid: $0.pid) })
+        let hidden = alertWatch.hidden(
+            in: bridge.desktopSignature().windows, managed: managed, at: Date().timeIntervalSinceReferenceDate)
+        // The next key press would go to the alert.
+        let typing = CGEventSource.secondsSinceLastEventType(.combinedSessionState, eventType: .keyDown) < 1.5
+        for window in hidden {
+            bridge.bringForward(window, typing: typing) { [weak self] result in
+                switch result {
+                case .unknown: break
+                case .waiting: self?.alertWatch.confirm(window.number)
+                case .notAnAlert, .broughtForward: self?.alertWatch.settle(window.number)
+                }
+            }
+        }
     }
     func apply(reflow: Bool = true) {
         var traceWrites = 0
