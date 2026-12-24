@@ -13,7 +13,7 @@ final class ShortcutStore: ObservableObject {
     @Published private(set) var recording: ShortcutCommand?
     /// Why the last press was not taken.
     @Published private(set) var problem: (command: ShortcutCommand, text: String)?
-    /// Keys macOS would not give Kolom: another app has them.
+    /// Keys Kolom does not get: another app or macOS has them.
     @Published var unavailable: Set<ShortcutCommand> = []
     /// Register again, and name the new keys in the menus.
     var changed: (() -> Void)?
@@ -34,7 +34,7 @@ final class ShortcutStore: ObservableObject {
         let text = shortcuts.text(window: number)
         return text.isEmpty ? "\(number)" : text
     }
-    /// " · ⌥K" after a menu title, or nothing when it is off.
+    /// " · ⌥D" after a menu title, or nothing when it is off.
     func suffix(_ command: ShortcutCommand) -> String {
         let text = text(command)
         return text.isEmpty ? "" : " · \(text)"
@@ -109,6 +109,17 @@ final class ShortcutStore: ObservableObject {
         }
         changed?()
     }
+    /// ⌃⌥Space, Ask Kolom's standard key, also goes to the next keyboard language. macOS can
+    /// list that as switched on with one language, where it does nothing.
+    static func switchesLanguage(_ combo: KeyCombo) -> Bool {
+        guard Int(combo.key) == kVK_Space, systemShortcuts().contains(where: { $0.key == combo.key && $0.modifiers == combo.modifiers })
+        else { return false }
+        let filter = [
+            kTISPropertyInputSourceCategory: kTISCategoryKeyboardInputSource as Any, kTISPropertyInputSourceIsSelectCapable: true,
+        ] as CFDictionary
+        let sources = TISCreateInputSourceList(filter, false)?.takeRetainedValue() as? [TISInputSource]
+        return (sources?.count ?? 0) > 1
+    }
     /// The ones switched on in System Settings: Mission Control, Spaces, screenshots.
     private static func systemShortcuts() -> [KeyCombo] {
         var list: Unmanaged<CFArray>?
@@ -157,7 +168,7 @@ extension KeyCombo {
         if event.modifierFlags.contains(.option) { modifiers.insert(.option) }
         if event.modifierFlags.contains(.shift) { modifiers.insert(.shift) }
         if event.modifierFlags.contains(.command) { modifiers.insert(.command) }
-        // What the key types on its own on this layout, so ⌥K reads K and not ˚.
+        // What the key types on its own on this layout, so ⌥D reads D and not ∂.
         let typed = event.characters(byApplyingModifiers: [])?.uppercased() ?? ""
         self.init(
             UInt32(event.keyCode), Self.names[Int(event.keyCode)] ?? (typed.isEmpty ? "Key \(event.keyCode)" : typed),

@@ -150,7 +150,7 @@ public enum KolomGuidance {
                 "Speech recognition through kolomctl or MCP", "Launch adapters for apps other than Apple Terminal",
             ]
             result["inApp"] =
-                "Ask Kolom (Option+K) interprets typed or spoken requests with Apple's on-device model inside the app (macOS 26 with Apple Intelligence). It is the user's own request, so it needs no Local Agent Commands opt-in, and it is not exposed through kolomctl."
+                "Ask Kolom (Control+Option+Space) interprets typed or spoken requests with Apple's on-device model inside the app (macOS 26 with Apple Intelligence). It is the user's own request, so it needs no Local Agent Commands opt-in, and it is not exposed through kolomctl."
 
         case "privacy":
             result["rules"] = [
@@ -172,7 +172,7 @@ public enum KolomGuidance {
                 "Control+Option+Shift+Left/Right": "Move window along the strip or out of its stack",
                 "Control+Option+Shift+Up/Down": "Move window within a stack, or stack it",
                 "note": "Standard keys; the user can change or switch off each one in the guide.",
-                "Option+K": "Ask Kolom (typed or spoken requests, on-device model)",
+                "Control+Option+Space": "Ask Kolom (typed or spoken requests, on-device model)",
             ]
             result["limits"] = [
                 "maxOrdinaryWindowsPerColumn": 3, "maxWindowsPerGrid": 60, "agentMutationsAvailable": true,

@@ -76,10 +76,12 @@ extension AppDelegate {
             return
         }
         hotkeys.register(store.shortcuts)
-        if store.unavailable != hotkeys.failures { store.unavailable = hotkeys.failures }
-        if !hotkeys.failures.isEmpty {
-            let names = ShortcutCommand.allCases.filter(hotkeys.failures.contains).map(store.text)
-            model.status = "Another app uses \(names.joined(separator: ", ")). Choose other keys in the guide, under Moves."
+        var taken = hotkeys.failures
+        for binding in store.shortcuts.bindings where ShortcutStore.switchesLanguage(binding.combo) { taken.insert(binding.command) }
+        if store.unavailable != taken { store.unavailable = taken }
+        if !taken.isEmpty {
+            let names = ShortcutCommand.allCases.filter(taken.contains).map(store.text)
+            model.status = "Another app or macOS uses \(names.joined(separator: ", ")). Choose other keys in the guide, under Moves."
         }
     }
     /// The rails, their command shelves and the resize handles, for the strips as they are.

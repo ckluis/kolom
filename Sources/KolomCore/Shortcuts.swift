@@ -48,7 +48,8 @@ public enum ShortcutCommand: String, CaseIterable, Codable {
         case .nextColumn: KeyCombo(124, "→", [.option])
         case .focusWindow: KeyCombo(18, "1", [.option])
         case .desktop: KeyCombo(2, "D", [.option])
-        case .ask: KeyCombo(40, "K", [.option])
+        // Not on K: in many apps ⌘K opens a search of their own.
+        case .ask: KeyCombo(49, "Space", [.control, .option])
         case .narrower: KeyCombo(123, "←", [.control, .option])
         case .wider: KeyCombo(124, "→", [.control, .option])
         case .carryLeft: KeyCombo(123, "←", [.control, .option, .shift])

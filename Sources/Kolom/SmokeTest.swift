@@ -238,7 +238,7 @@ final class SmokeTest {
         }
         store.record(.ask, in: nil)
         press(2, "d", [.option])
-        guard store.recording == .ask, store.problem?.command == .ask, store.text(.ask) == "⌥K" else {
+        guard store.recording == .ask, store.problem?.command == .ask, store.text(.ask) == "⌃⌥Space" else {
             return "a key in use was not refused"
         }
         press(49, " ", [.control, .option, .shift])

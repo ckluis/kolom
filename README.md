@@ -60,7 +60,7 @@ There is no notarized download yet. The installer signs your build with a local 
 | **A rail per display** | One icon per window, ⌥1–⌥9 to jump, plus live CPU, memory, network and GPU readings. Click them for a performance dashboard that groups every process under the app responsible for it, and a Disk Map: a treemap of what fills each disk, coloured by kind, with what can be had back hatched. |
 | **Every monitor its own strip** | Each display keeps its own columns, focus and scroll position. Unplug a monitor and its windows move to your main display; plug it back in and they return. |
 | **Clean edges between monitors** | Columns slide off every screen edge cleanly, even between side-by-side monitors ([how](#the-display-staircase)). |
-| **Ask Kolom** | Press ⌥K and say or type "open Safari and Notes" or "3×2 terminals on screen 2". It runs on Apple's on-device model ([more](#ask-kolom)). |
+| **Ask Kolom** | Press ⌃⌥Space and say or type "open Safari and Notes" or "3×2 terminals on screen 2". It runs on Apple's on-device model ([more](#ask-kolom)). |
 | **Agent-ready** | `kolomctl` and a local MCP server let Claude Code and other agents read and build your layout ([more](#for-ai-agents)). |
 | **Safe to quit** | Pause or quit and every window goes back where it was. A watchdog restores windows and wallpaper even after a crash. |
 | **Your look** | Light, Dark or your own wallpaper behind the strip. |
@@ -71,7 +71,7 @@ There is no notarized download yet. The installer signs your build with a local 
   <img src="docs/media/ask.png" alt="A 3×2 grid of Terminal windows created by Ask Kolom, with an Undo button" width="640">
 </p>
 
-Press **⌥K** and say what you want:
+Press **⌃⌥Space** and say what you want:
 
 | You type | Kolom does |
 | --- | --- |
@@ -113,7 +113,7 @@ Screens are numbered left to right as they stand on your desk; the bar shows the
 | ⌥← / ⌥→ | previous / next column |
 | ⌥1 … ⌥9 | focus a window |
 | ⌥D | scroll to the desktop |
-| ⌥K | Ask Kolom |
+| ⌃⌥Space | Ask Kolom |
 | ⌃⌥← / ⌃⌥→ | narrower / wider column: a third, half, two thirds, the whole screen, and the width you dragged |
 | ⌃⌥⇧← / ⌃⌥⇧→ | move the window along the strip, or out of its stack |
 | ⌃⌥⇧↑ / ⌃⌥⇧↓ | move it up or down its stack; on its own, stack it with the column beside it |
@@ -160,7 +160,7 @@ See [SECURITY.md](SECURITY.md) to report a vulnerability.
 Kolom is alpha software. It runs daily on a three-monitor desk, and 25 groups of core checks cover layout, stacks, grids, displays, recovery, the staircase and Ask Kolom's checks. Sleep and wake, DisplayLink docks and broad app compatibility still need more live testing. [docs/SPEC.md](docs/SPEC.md) lists what is built and what is partial.
 
 **Known limits:**
-- The global ⌥ shortcuts take over the characters those keys would type (⌥K no longer types "˚"; on a German layout, ⌥5–⌥9 type `[ ] | { }`). Change or switch off any of them in the guide, under **Moves**.
+- The global ⌥ shortcuts take over the characters those keys would type (⌥D no longer types "∂"; on a German layout, ⌥5–⌥9 type `[ ] | { }`). Change or switch off any of them in the guide, under **Moves**.
 - A window can't span two displays.
 
 Found a bug? [Open an issue](https://github.com/ckluis/kolom/issues/new?template=bug_report.yml) and include the output of `python3 -I scripts/live-check.py`.

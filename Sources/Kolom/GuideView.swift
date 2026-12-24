@@ -391,10 +391,10 @@ struct ShortcutRow: View {
         let text = store.text(command)
         return text.isEmpty ? "Off" : text
     }
-    /// Why a press was refused, or that another app has the key.
+    /// Why a press was refused, or that something else has the key.
     private var trouble: String? {
         if let problem = store.problem, problem.command == command { return problem.text }
-        return store.unavailable.contains(command) ? "Another app already uses this key." : nil
+        return store.unavailable.contains(command) ? "Another app or macOS already uses this key." : nil
     }
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 16) {

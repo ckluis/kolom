@@ -30,9 +30,9 @@ func shortcutChecks() throws {
         XCTAssertEqual(keys, before)
 
         // Taken, switched off, and the freed key given to another.
-        XCTAssertEqual(keys.set(.ask, to: KeyCombo(49, "Space", [.control, .option])), nil)
-        XCTAssertEqual(keys.text(.ask), "⌃⌥Space")
-        XCTAssertEqual(keys.set(.desktop, to: KeyCombo(40, "K", [.option])), nil)
+        XCTAssertEqual(keys.set(.ask, to: KeyCombo(40, "K", [.option])), nil)
+        XCTAssertEqual(keys.text(.ask), "⌥K")
+        XCTAssertEqual(keys.set(.desktop, to: KeyCombo(49, "Space", [.control, .option])), nil)
         XCTAssertTrue(keys.reset(.ask) != nil)
         keys.turnOff(.desktop)
         XCTAssertEqual(keys.text(.desktop), "")
