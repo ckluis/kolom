@@ -34,6 +34,8 @@ final class SmokeTest {
     private var steps: [Step] = []
     private var results: [[String: Any]] = []
     private var handlePanel: NSPanel?
+    private var smokeApps: [Process] = []
+    private var smokeOpened = Date.distantPast
     /// Processor time the strip's own panels took per frame of a scroll.
     private var frameCost: Double?
     private var tree: URL { output.appendingPathComponent("tree", isDirectory: true) }
@@ -163,6 +165,33 @@ final class SmokeTest {
                     return self.delegate.askPanel == nil ? rendered : "it stayed open"
                 }),
             Step(
+                name: "alerts stay in front of the windows Kolom focuses", timeout: 10,
+                action: {
+                    guard self.model.bridge.trusted else { return }
+                    self.open("both") { pid in
+                        guard let window = self.smokeWindows(pid).first(where: { !self.model.bridge.isAlert($0) }) else { return }
+                        let icon = NSImage(size: NSSize(width: 32, height: 32))
+                        self.model.bridge.focus(NativeWindow(
+                            id: "smoke", pid: pid, element: window, title: "", appName: "Smoke", bundleID: "", icon: icon,
+                            frame: .zero, minimized: false))
+                    }
+                },
+                done: { !self.model.bridge.trusted || self.settled(1.5) }, check: { self.checkAlert(minimum: 2) }),
+            Step(
+                name: "an alert that opens behind another app comes forward", timeout: 15,
+                action: {
+                    guard self.model.bridge.trusted else { return }
+                    self.open("cover") { _ in
+                        self.model.bringAlertsForward()
+                        self.open("alert") { _ in
+                            print("smoke: before: \(self.smokeOrder())")
+                            self.model.bringAlertsForward()
+                        }
+                    }
+                },
+                done: { !self.model.bridge.trusted || (self.smokeApps.count == 2 && self.settled(3)) },
+                check: { self.checkAlert(minimum: 2) }),
+            Step(
                 name: "asking why the Mac is slow measures its apps", timeout: 20,
                 action: { MacCheckup.read(stopped: []) { self.reading = $0 } }, done: { self.reading != nil },
                 check: {
@@ -219,6 +248,38 @@ final class SmokeTest {
                     return changed.isEmpty ? nil : "changed on \(changed.count) display(s)"
                 }),
         ]
+    }
+
+    /// Starts windows of another app and waits until they are up.
+    private func open(_ kind: String, then: @escaping (pid_t) -> Void) {
+        let process = Process()
+        process.executableURL = Bundle.main.executableURL
+        process.arguments = ["--smoke-windows", kind]
+        guard (try? process.run()) != nil else { return }
+        smokeApps.append(process)
+        smokeOpened = Date()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { then(process.processIdentifier) }
+    }
+    private func settled(_ time: TimeInterval) -> Bool { Date().timeIntervalSince(smokeOpened) > time }
+    private func smokeWindows(_ pid: pid_t) -> [AXUIElement] {
+        model.bridge.value(AXUIElementCreateApplication(pid), kAXWindowsAttribute) as? [AXUIElement] ?? []
+    }
+    /// Titles are private to each app without screen recording: the alert is the small one.
+    private func smokeOrder() -> [String] {
+        let pids = Set(smokeApps.map(\.processIdentifier))
+        return model.bridge.desktopSignature().windows.filter { pids.contains($0.pid) }
+            .map { $0.frame.width < 500 ? "alert" : "window" }
+    }
+    private func checkAlert(minimum: Int) -> String? {
+        guard model.bridge.trusted else {
+            print("smoke: SKIPPED alerts, no window access")
+            return nil
+        }
+        let order = smokeOrder()
+        smokeApps.forEach { $0.terminate() }
+        smokeApps = []
+        guard order.count >= minimum else { return "only \(order) opened" }
+        return order.first == "alert" ? nil : "front to back: \(order)"
     }
 
     /// Presses keys at the guide's recorder. Nothing is saved, and no key reaches another app.

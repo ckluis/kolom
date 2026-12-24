@@ -288,6 +288,8 @@ final class AccessibilityBridge {
     /// The window's newest frame has not reached it: what it reports now is older.
     func isMoving(_ id: String) -> Bool { writer.isOpen(id) }
     func letGo(_ id: String) { writer.letGo(id) }
+    /// In order with the app's moves, away from the main thread.
+    func perform(app: pid_t, _ work: @escaping () -> Void) { writer.perform(app: app, work) }
     /// The window has not been given its last step yet.
     func isUnfinished(_ id: String) -> Bool { writer.isUnfinished(id) }
     private func noteWrite(_ id: String, _ frame: CGRect, _ failure: WindowWriter<AXUIElement>.Failure?) {
@@ -373,10 +375,13 @@ final class AccessibilityBridge {
             if isNewest() {
                 self.minimize(w, false)
                 if isNewest() {
+                    // Raising the window would cover an alert its app has open.
+                    let alerts = self.alerts(of: w.pid).filter { !CFEqual($0, w.element) }
                     NSRunningApplication(processIdentifier: w.pid)?.activate(options: [.activateIgnoringOtherApps])
                     AXUIElementPerformAction(w.element, kAXRaiseAction as CFString)
                     AXUIElementSetAttributeValue(
                         AXUIElementCreateApplication(w.pid), kAXFocusedWindowAttribute as CFString, w.element)
+                    for alert in alerts.reversed() { AXUIElementPerformAction(alert, kAXRaiseAction as CFString) }
                 }
             }
             DispatchQueue.main.async { if isNewest() { self.focusPending = false } }
