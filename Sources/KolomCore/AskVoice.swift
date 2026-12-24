@@ -50,6 +50,7 @@ public func spokenNeedsYes(_ action: AskAction, window: String? = nil) -> String
     case .undoGrid: "undo the last grid"
     case .grid(let columns, let rows, _) where columns * rows > 12: "open \(columns * rows) Terminal windows"
     case .quit(let apps): "quit \(spokenList(apps))"
+    case .closeWindows(let ids): "close \(ids.count == 1 ? "this window" : "\(ids.count) windows")"
     case .closeWindow(let app): app.map { "close the \($0) window" } ?? "close this window" + (window.map { " (\($0))" } ?? "")
     default: alwaysNeedsYes(action)
     }
@@ -57,6 +58,7 @@ public func spokenNeedsYes(_ action: AskAction, window: String? = nil) -> String
 /// What cannot be taken back and may not be what was meant, however it was asked for.
 public func alwaysNeedsYes(_ action: AskAction) -> String? {
     switch action {
+    case .closeWindows(let ids) where ids.count > 1: "close \(ids.count) windows"
     case .save(let name, true): "replace the setup “\(name)” with what is open now"
     case .forget(let name): "delete the setup “\(name)”"
     case .closeTitled(_, let title): "close “\(title)”"

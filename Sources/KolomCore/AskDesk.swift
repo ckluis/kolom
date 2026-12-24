@@ -41,6 +41,8 @@ public struct AskDesk {
     public var inUse: String?
     public var setups: [String]
     public var earlier: Earlier?
+    /// Installed apps that have no window here, to say so instead of guessing.
+    public var closed: [String] = []
     /// The model reads at most this many; more would crowd out the request.
     public static let limit = 60
 
@@ -108,11 +110,15 @@ public func settle(_ chosen: String, _ text: String, desk: AskDesk) -> [String: 
     let (named, unknown) = AskWords.named(text, in: desk)
     if AskWords.asks(text), !["checkMac", "openSetup", "help", "undo"].contains(action) { action = "answer" }
     var ids = named.isEmpty && (AskWords.points(text) || unknown.isEmpty) ? AskWords.implied(text, in: desk) : named
-    let screen = AskWords.otherScreen(text, ids: ids, desk: desk) ?? writtenScreen(text, displays: desk.screens.count)
+    let screen = AskWords.goal(text, displays: desk.screens.count) ?? AskWords.otherScreen(text, ids: ids, desk: desk) ?? writtenScreen(text, displays: desk.screens.count)
     if screen != nil, ["putBefore", "putAfter", "sideBySide", "moveToFront", "moveToEnd", "swap", "show"].contains(action),
         AskWords.has(text, #"\b(move|put|send|bring|throw|get|take|shift|drag)\b"#) { action = "moveToScreen" }
     if ["putBefore", "putAfter", "moveToFront", "swap", "show"].contains(action), named.count > 1,
         AskWords.has(text, #"\b(each other|one another|side by side|together)\b"#) { action = "sideBySide" }
+    // "Two terminals please" wants new ones; "the two terminals" are there.
+    if AskWords.has(text, #"^\W*((give me|open|make|start|i need|i want|get me|launch)\s+)?(\d+|two|three|four|five|six|seven|eight|nine|ten|twelve)\s+(new |more )?(terminals?|shells?)\b"#) { action = "terminals" }
+    // An app that is open is shown.
+    if action == "openApps", !named.isEmpty, unknown.isEmpty, !AskWords.has(text, #"\b(new|another)\b"#) { action = "show" }
     if action == "saveSetup", !AskWords.has(text, #"\b(save|remember|store|keep|call|name)"#), !desk.setups.isEmpty { action = "openSetup" }
     // Closing has to be said.
     if ["closeWindows", "quitApps"].contains(action), !AskWords.closes(text) { action = screen != nil ? "moveToScreen" : "hideApps" }
@@ -185,6 +191,7 @@ private func resolveStep(_ step: [String: Any], text: String, alone: Bool, desk:
         guard let other = (step["target"] as? String).flatMap({ labels.firstIndex(of: $0) }).map({ desk.windows[$0].id }),
             let who = meant.first(where: { $0 != other })
         else { return .explain("Which two windows do you mean? Try “put Slack before Safari”.") }
+        if action != "swap", ids.contains(other), AskWords.together(text), !AskWords.has(text, #"\b(before|after|left|right|next to|beside) (of )?(the |my )?(?!each|one)\w+"#) { return .run(.gather(ids, stacked: false)) }
         return .run(action == "swap" ? .trade(who, other) : .put(meant.filter { $0 != other }, beside: other, after: action == "putAfter"))
     case "resize":
         let size = (step["size"] as? String ?? "").lowercased()

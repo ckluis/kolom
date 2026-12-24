@@ -155,6 +155,9 @@ extension AppDelegate {
         // The window to move is the one focused before this panel took focus.
         let source = model.commandWindow
         ask.windowName = source.flatMap { model.windows[$0]?.appName }
+        ask.desk = { [weak self] in self?.askDesk(screens: screens, names: names, pointer: pointer, source: source) ?? AskDesk(windows: [], screens: names, pointer: pointer) }
+        ask.names = { [weak self] ids in self?.askNames(ids) ?? "\(ids.count) windows" }
+        ask.remember = { [weak self] in self?.askEarlier = ($0, Date()) }
         ask.prepare = { [weak self] in self?.prepareAsk($0) ?? .run($0) }
         ask.group = { [weak self] open in open ? self?.model.history.beginGroup() : self?.model.history.endGroup() }
         ask.perform = { [weak self] action, opened, done in
@@ -199,6 +202,130 @@ extension AppDelegate {
         // An example from the guide is there to be read and sent with Return.
         if text.isEmpty { ask.listen() }
     }
+    /// What is open, for the model: titles as they are now, and what was asked a moment ago.
+    func askDesk(screens: [String], names: [String], pointer: Int, source: String?) -> AskDesk {
+        let titled = Dictionary(model.titledWindows().map { ($0.id, $0) }, uniquingKeysWith: { a, _ in a })
+        var windows: [AskDesk.Window] = []
+        for (index, screen) in screens.enumerated() {
+            guard let d = model.displays.first(where: { $0.id == screen }), let strip = model.workspaces[screen] else { continue }
+            let width = model.viewport(d).width
+            for column in strip.columns {
+                for tile in column.tiles {
+                    guard let w = titled[tile.id], let native = model.windows[tile.id] else { continue }
+                    windows.append(.init(
+                        id: tile.id, app: w.app, title: w.title, kind: Self.appKind(native), screen: index + 1, share: column.width / max(1, width)))
+                }
+            }
+        }
+        var desk = AskDesk(windows: windows, screens: names, pointer: pointer, inUse: source, setups: setups.names)
+        // A minute or two later "it" is something else.
+        if let (earlier, date) = askEarlier, Date().timeIntervalSince(date) < 180 { desk.earlier = earlier }
+        let open = Set(windows.map(\.app))
+        desk.closed = Self.installedApps().keys.filter { !open.contains($0) }.sorted()
+        return desk
+    }
+    private static var kinds: [String: String] = [:]
+    private static func appKind(_ window: NativeWindow) -> String {
+        if let known = kinds[window.bundleID] { return known }
+        let url = NSWorkspace.shared.urlForApplication(withBundleIdentifier: window.bundleID)
+        let category = url.flatMap { Bundle(url: $0) }?.object(forInfoDictionaryKey: "LSApplicationCategoryType") as? String
+        let kind = AskWords.kind(bundleID: window.bundleID, category: category)
+        kinds[window.bundleID] = kind
+        return kind
+    }
+    func askNames(_ ids: [String]) -> String {
+        guard ids.count == 1, let w = model.titledWindows().first(where: { $0.id == ids[0] }), !w.title.isEmpty, w.title != w.app else {
+            return windowNames(ids.map(model.appName))
+        }
+        return "\(w.app) “\(shortTitle(w.title))”"
+    }
+    /// What the model worked out, on windows that are still there.
+    func performPlan(_ action: AskAction, screens: [String], done: @escaping (Bool, String) -> Void) {
+        func here(_ ids: [String]) -> [String] { ids.filter { model.displayForWindow($0) != nil } }
+        let ids = here(askWindows(action) ?? [])
+        if askWindows(action) != nil, ids.isEmpty { return done(false, "Those windows are no longer open.") }
+        let names = askNames(ids)
+        func change(_ name: String, _ work: (inout [String: Workspace]) -> Void) -> Bool {
+            var layout = model.workspaces
+            work(&layout)
+            guard layout.contains(where: { model.workspaces[$0.key]?.matchesIgnoringOffset($0.value) != true }) else { return false }
+            model.undoable(name) { model.arrange(layout) }
+            return true
+        }
+        switch action {
+        case .gather(_, let stacked):
+            // Where most of them are.
+            var counts: [String: Int] = [:]
+            for id in ids { counts[model.displayForWindow(id)!.id, default: 0] += 1 }
+            guard ids.count > 1, let home = model.displays.max(by: { counts[$0.id] ?? 0 < counts[$1.id] ?? 0 }) else {
+                return done(false, "Only \(names) is still open.")
+            }
+            let changed = change(stacked ? "stacking \(names)" : "putting \(names) side by side") { layout in
+                for id in ids where model.displayForWindow(id)?.id != home.id { _ = layout[model.displayForWindow(id)!.id]?.remove(id) }
+                layout[home.id, default: Workspace()].gather(ids, stacked: stacked, viewportWidth: model.viewport(home).width)
+            }
+            model.focus(ids[0])
+            done(true, changed ? (stacked ? "Stacked \(names)" : "Put \(names) side by side") : "\(names) are already \(stacked ? "stacked" : "side by side")")
+        case .tidy(let number):
+            let displays = model.displays.filter { d in number.map { screens.indices.contains($0 - 1) && screens[$0 - 1] == d.id } ?? true }
+            let changed = change("tidying up") { layout in
+                for d in displays { layout[d.id]?.tidy(app: model.appName, viewportWidth: model.viewport(d).width) }
+            }
+            done(true, changed ? "Tidied up: each app’s windows are together, at one size. Say “undo” to go back" : "It is already tidy")
+        case .show(let id):
+            model.focus(id)
+            done(true, "Here is \(names)")
+        case .place(_, let first):
+            let changed = change("moving \(names)") { layout in
+                for id in first ? ids.reversed() : ids { if let d = model.displayForWindow(id) { layout[d.id]?.carryToEnd(id, first: first) } }
+            }
+            model.focus(ids[0])
+            done(true, changed ? "Moved \(names) to the \(first ? "front" : "end")" : "\(names) \(ids.count == 1 ? "is" : "are") already there")
+        case .put(_, let target, let after):
+            guard model.displayForWindow(target) != nil else { return done(false, "The other window is no longer open.") }
+            model.undoable("moving \(names)") {
+                var anchor = target
+                for id in after ? ids : ids.reversed() where id != target {
+                    model.move(id, to: anchor, placement: after ? .after : .before)
+                    anchor = id
+                }
+            }
+            done(true, "Put \(names) \(after ? "after" : "before") \(askNames([target]))")
+        case .trade(let a, let b):
+            guard ids.count == 2, let home = model.displayForWindow(a), model.displayForWindow(b)?.id == home.id else {
+                return done(false, "Those two are on different screens. Move one over first.")
+            }
+            _ = change("swapping \(names)") { $0[home.id]?.trade(a, b) }
+            done(true, "Swapped \(names)")
+        case .sizes(_, let resize):
+            var changed = false
+            model.undoable("resizing \(names)") { for id in ids where model.resizeColumn(id, resize) { changed = true } }
+            model.focus(ids[0])
+            done(true, changed ? "Resized \(names)" : "\(names) already \(ids.count == 1 ? "has" : "have") that width")
+        case .send(_, let number):
+            guard screens.indices.contains(number - 1), let d = model.displays.first(where: { $0.id == screens[number - 1] }) else {
+                return done(false, "That screen is not connected.")
+            }
+            let moving = ids.filter { model.displayForWindow($0)?.id != d.id }
+            guard !moving.isEmpty else { return done(true, "\(names) \(ids.count == 1 ? "is" : "are") already on \(d.name)") }
+            model.undoable("moving \(names)") { for id in moving { model.transfer(id, to: d.id) } }
+            done(true, "Moved \(askNames(moving)) to \(d.name)")
+        case .closeWindows(let wanted):
+            let ids = here(wanted)
+            guard !ids.isEmpty else { return done(false, "Those windows are no longer open.") }
+            if ids.count == 1 { return closeWindow(ids[0], called: askNames(ids), done: done) }
+            let names = askNames(ids)
+            ids.forEach { model.close($0) }
+            wait(4, until: { ids.allSatisfy { self.model.windows[$0] == nil } }) { _ in
+                let left = ids.filter { self.model.windows[$0] != nil }
+                if left.count < ids.count { self.model.history.noteFixed("Closed windows cannot be brought back by undo.") }
+                guard let first = left.first else { return done(true, "Closed \(names)") }
+                self.model.focus(first)
+                done(false, "\(self.askNames(left)) \(left.count == 1 ? "has" : "have") not closed. It may be asking about unsaved work")
+            }
+        default: done(false, "")
+        }
+    }
     func performAsk(
         _ action: AskAction, screens: [String], source: String?, opened: Bool = false, done: @escaping (Bool, String) -> Void
     ) {
@@ -231,6 +358,9 @@ extension AppDelegate {
                 done(true, text)
             }
             return
+        case .answer(let text):
+            askModel?.keep = true
+            return done(true, text)
         case .setups:
             askModel?.keep = true
             return done(true, setups.names.isEmpty ? Self.noSetups : "Your setups: \(setups.names.formatted(.list(type: .and))). Say “set up \(setups.names[0])”.")
@@ -261,7 +391,7 @@ extension AppDelegate {
             model.navigate(next ? 1 : -1)
             return done(true, next ? "Next column on \(d.name)" : "Previous column on \(d.name)")
         case .focus(let app):
-            findWindow(app, or: nil, waiting: opened, guess: true) { id, problem in
+            findWindow(app, or: nil, waiting: opened) { id, problem in
                 guard let id else { return done(false, problem) }
                 self.model.focus(id)
                 let name = self.model.windows[id]?.appName ?? app
@@ -341,6 +471,7 @@ extension AppDelegate {
         case .closeTitled(let id, let title):
             guard model.windows[id] != nil else { return done(false, "“\(title)” is no longer open.") }
             closeWindow(id, called: "“\(title)”", done: done)
+        case .gather, .tidy, .show, .place, .put, .trade, .sizes, .send, .closeWindows: performPlan(action, screens: screens, done: done)
         default: done(false, "")
         }
     }
@@ -418,7 +549,8 @@ extension AppDelegate {
             return problem.map { .explain($0) } ?? .run(.quit(apps: found))
         case .hide(let names):
             let (found, problem) = open(names)
-            return problem.map { .explain($0) } ?? .run(.hide(apps: found))
+            // Finder and Kolom cannot be hidden with the rest: "hide everything" is what is left.
+            return found.isEmpty || (names.count < 3 && problem != nil) ? .explain(problem ?? "") : .run(.hide(apps: found))
         case .save(let name, _):
             guard !name.isEmpty else { return .explain("What should I call it? Say “save this as Writing”.") }
             // Only the very same name replaces one: "Write" beside "Writing" is new.
@@ -455,10 +587,9 @@ extension AppDelegate {
     }
     /// The window a request means: an app's, the one in use first, or `source` when no
     /// app was named. A name that is no open app's is looked for in the titles. `only`: refuse to
-    /// choose between several, for closing, and never go by title. `guess`: when no title has the
-    /// words, the on-device model may pick one that is about the same.
+    /// choose between several, for closing, and never go by title.
     func findWindow(
-        _ app: String?, or source: String?, waiting: Bool, only: Bool = false, guess: Bool = false, found: @escaping (String?, String) -> Void
+        _ app: String?, or source: String?, waiting: Bool, only: Bool = false, found: @escaping (String?, String) -> Void
     ) {
         guard let app else {
             let known = source.flatMap { model.windows[$0] == nil ? nil : $0 }
@@ -480,15 +611,7 @@ extension AppDelegate {
             let ids = candidates()
             guard let first = ids.first else {
                 let none = "No \(app) window is in Kolom's columns right now."
-                guard guess, !titled.isEmpty else { return found(nil, none) }
-                let windows = titled
-                Task { @MainActor in
-                    let index = await AskInterpreter.pickWindow(app, windows: windows.prefix(40).map { "\($0.app) · \(shortTitle($0.title, limit: 80))" })
-                    // Escape while the model was thinking: nothing is shown.
-                    guard self.askModel != nil else { return }
-                    found(index.map { windows[$0].id }, none)
-                }
-                return
+                return found(nil, none)
             }
             if !titled.isEmpty, ids.count > 1 { return found(nil, Self.several(app, titled.filter { ids.contains($0.id) })) }
             if only, ids.count > 1 {

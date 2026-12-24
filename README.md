@@ -60,7 +60,7 @@ There is no notarized download yet. The installer signs your build with a local 
 | **A rail per display** | One icon per window, ⌥1–⌥9 to jump, plus live CPU, memory, network and GPU readings. Click them for a performance dashboard that groups every process under the app responsible for it, and a Disk Map: a treemap of what fills each disk, coloured by kind, with what can be had back hatched. |
 | **Every monitor its own strip** | Each display keeps its own columns, focus and scroll position. Unplug a monitor and its windows move to your main display; plug it back in and they return. |
 | **Clean edges between monitors** | Columns slide off every screen edge cleanly, even between side-by-side monitors ([how](#the-display-staircase)). |
-| **Ask Kolom** | Press ⌃⌥Space and say or type "open Safari and Notes" or "3×2 terminals on screen 2". It runs on Apple's on-device model ([more](#ask-kolom)). |
+| **Ask Kolom** | Press ⌃⌥Space and say or type "clean this up", "put my browsers side by side" or "3×2 terminals on screen 2". It runs on Apple's on-device model ([more](#ask-kolom)). |
 | **Agent-ready** | `kolomctl` and a local MCP server let Claude Code and other agents read and build your layout ([more](#for-ai-agents)). |
 | **Safe to quit** | Pause or quit and every window goes back where it was. A watchdog restores windows and wallpaper even after a crash. |
 | **Your look** | Light, Dark or your own wallpaper behind the strip. |
@@ -82,7 +82,11 @@ Press **⌃⌥Space** and say what you want:
 | `put Slack before Safari` · `stack Notes under Safari` · `swap Mail and Notes` · `move this to the front` | rearranges the strip |
 | `arrange Slack, Safari, Notes` | puts them first, in that order |
 | `open Notes, then put it first` | runs up to 6 steps in turn |
-| `focus Safari` | brings Safari's window into view |
+| `move all the text editors next to each other` · `stack the terminals` | gathers every window you mean, by app, kind of app or subject |
+| `clean this up` | puts each app's windows together, at one size |
+| `show me my spreadsheet` | finds the window you mean, even when its title says it differently |
+| `now make them bigger` · `no, put it back` | follows up on what you just asked |
+| `what do I have open?` | answers from the windows that are open |
 | `make this half the screen` · `make Safari wider` | resizes a column |
 | `move this window to screen 1` · `move Slack to screen 2` | moves a window to another screen |
 | `show the desktop` · `next column` | scrolls the strip |
@@ -92,7 +96,7 @@ Press **⌃⌥Space** and say what you want:
 | `undo that` · `redo` | takes back the last move, resize or setup, or does it again |
 | `dark theme` · `undo that grid` · `pause` | does exactly that |
 
-Apple's on-device model (macOS 26 with Apple Intelligence) turns your sentence into one Kolom action, and Kolom checks it before anything runs:
+Apple's on-device model (macOS 26 with Apple Intelligence) reads your sentence next to the list of your open windows, and Kolom checks its plan before anything runs:
 - grid sizes you type are kept exactly;
 - grids stop at 60 windows;
 - anything it isn't sure about gets an explanation instead of a guess.

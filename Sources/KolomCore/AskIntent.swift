@@ -68,7 +68,7 @@ public let askActions = [
 public let askThemes = ["Light", "Dark", "Wallpaper"]
 public let askSizes = ["Narrower", "Wider"] + ColumnShare.allCases.map(\.rawValue)
 public let askExamples = [
-    "open Safari and Notes", "3×2 terminals on screen 2", "put Slack before Safari", "move this window to screen 1", "open Notes, then put it first",
+    "clean this up", "put all my browser windows side by side", "what do I have open?", "open Notes, then put it first", "3×2 terminals on screen 2",
     "save this as Writing", "which app uses the most memory?",
 ]
 

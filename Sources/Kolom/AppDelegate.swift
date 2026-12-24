@@ -27,6 +27,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     var palette: NSPanel?
     var askPanel: NSPanel?
     var askModel: AskModel?
+    /// The last request in the bar and its windows, for "now make it bigger".
+    var askEarlier: (AskDesk.Earlier, Date)?
     var statusItem: NSStatusItem!
     var railPanels: [String: RailPanel] = [:]
     var commandPanels: [String: NSPanel] = [:]

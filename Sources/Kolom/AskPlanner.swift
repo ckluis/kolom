@@ -68,6 +68,7 @@ enum AskPlanner {
         """
 
     #if canImport(FoundationModels)
+        @available(macOS 26, *)
         private typealias Schema = DynamicGenerationSchema
 
         /// The standard guardrails refuse "make it bigger". These are Apple's for working with
@@ -179,6 +180,11 @@ enum AskPlanner {
                 // What the words settle is not asked.
                 var step = settle(chosen, request, desk: desk)
                 let action = step["action"] as? String ?? chosen
+                if planWindowActions.contains(action), step["windows"] == nil,
+                    let closed = AskWords.named(request, in: desk).unknown.lazy.compactMap({ matchClosed($0, in: desk) }).first
+                {
+                    return ["steps": [["action": "askBack", "reply": "\(closed) has no window here. Say “open \(closed)” first."]]]
+                }
                 if action == "show", step["windows"] == nil {
                     let best = try await best(request, desk)
                     guard let best else { return ["steps": [["action": "askBack", "reply": "I found no open window like that. Try a word from its title."]]] }

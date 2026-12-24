@@ -72,7 +72,8 @@ public enum AskWords {
         "so", "just", "please", "can", "could", "now", "next", "other", "each", "beside", "side", "together", "left", "right", "first", "last", "front",
         "end", "start", "top", "screen", "display", "monitor", "main", "half", "third", "quarter", "full", "big", "bigger", "small", "smaller", "wide",
         "wider", "narrower", "bit", "little", "everything", "except", "only", "but", "about", "thing", "instead", "then", "after", "before", "above",
-        "below", "new", "file", "stuff", "work", "layout", "setup", "keep", "where", "what", "which", "how", "many", "s", "m", "d", "re", "ll", "t",
+        "below", "new", "file", "stuff", "work", "layout", "setup", "keep", "where", "what", "which", "how", "many", "let", "read", "arrange", "row", "group", "jump", "line", "stack", "send", "throw", "done", "room", "look",
+        "please", "focus", "launch", "both", "same", "time", "again", "off", "away", "over", "under", "near", "around", "between", "someth", "anyth", "s", "m", "d", "re", "ll", "t",
         "do", "possible", "back", "else", "like", "still", "there", "here", "way", "use", "using", "not", "don",
     ]
     static func stem(_ word: String) -> String {
@@ -92,6 +93,11 @@ public enum AskWords {
     /// describe the same window narrow each other ("the Safari budget"); others add up
     /// ("my code and the terminals"). Second: the words that named nothing open.
     public static func named(_ text: String, in desk: AskDesk) -> (ids: [String], unknown: [String]) {
+        // "Pull up Slack" is not about a pull request.
+        let text = text.replacingOccurrences(of: #"\b(pull|bring|open|line|call) up\b"#, with: "", options: [.regularExpression, .caseInsensitive])
+        if has(text, #"\b(all|every|everything)\b"#), let from = groupScreen(text) {
+            return (desk.windows.filter { $0.screen == from }.map(\.id), [])
+        }
         var rest = words(text)
         var sets: [Set<String>] = []
         func take(_ range: Range<Int>, _ ids: [String]) {
@@ -131,6 +137,17 @@ public enum AskWords {
         }
         let all = merged.reduce(into: Set<String>()) { $0.formUnion($1) }
         return (desk.windows.map(\.id).filter(all.contains), rest.filter { $0.count > 2 && !filler.contains($0) })
+    }
+    /// "Everything on screen 2", said of where windows are and not of where they go.
+    static func groupScreen(_ text: String) -> Int? {
+        guard let r = text.range(of: #"\b(windows?|everything|all|apps) (that is |that are )?(on|from) (screen|display|monitor) (\d|one|two|three|four)\b"#, options: [.regularExpression, .caseInsensitive])
+        else { return nil }
+        return writtenScreen(String(text[r]), displays: 9)
+    }
+    /// "To screen 1", even when the sentence also says where from.
+    static func goal(_ text: String, displays: Int) -> Int? {
+        guard let r = text.range(of: #"\b(to|onto|over to) (the )?(\w+ )?(screen|display|monitor)( (\d|one|two|three|four))?\b"#, options: [.regularExpression, .caseInsensitive]) else { return nil }
+        return writtenScreen(String(text[r]), displays: displays)
     }
     static func has(_ text: String, _ pattern: String) -> Bool { text.range(of: pattern, options: [.regularExpression, .caseInsensitive]) != nil }
 
@@ -267,4 +284,17 @@ public func askWindows(_ action: AskAction) -> [String]? {
     case .trade(let a, let b): [a, b]
     default: nil
     }
+}
+/// An installed app with no window here that a word names outright.
+public func matchClosed(_ word: String, in desk: AskDesk) -> String? {
+    desk.closed.first { AskWords.words($0) == [word] || (word.count > 4 && AskWords.words($0).contains(word)) }
+}
+/// Windows in few words: "2 TextEdit windows", "Slack and Mail".
+public func windowNames(_ apps: [String]) -> String {
+    var counts: [(name: String, count: Int)] = []
+    for app in apps {
+        if let i = counts.firstIndex(where: { $0.name == app }) { counts[i].count += 1 } else { counts.append((app, 1)) }
+    }
+    if counts.count > 4 { return "\(apps.count) windows" }
+    return spokenList(counts.map { $0.count == 1 ? $0.name : "\($0.count) \($0.name) windows" })
 }

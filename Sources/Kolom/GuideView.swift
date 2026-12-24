@@ -124,7 +124,7 @@ struct GuideView: View {
         }
         step(3, "Ask for what you want" + shortcuts.suffix(.ask), done: false,
             detail: AskInterpreter.unavailableReason
-                ?? "Say or type “3×2 terminals” or “open Safari and Notes”. Apple's on-device model understands it.") {
+                ?? "Say or type “clean this up” or “put my browsers side by side”. Apple's on-device model understands it.") {
             if AskInterpreter.unavailableReason == nil {
                 Button("Try “3×2 terminals”") { actions.ask("3×2 terminals") }.buttonStyle(GuideButton(prominent: true))
             }
@@ -138,7 +138,7 @@ struct GuideView: View {
     }
 
     @ViewBuilder var ask: some View {
-        title("Ask Kolom" + shortcuts.suffix(.ask), "Say what you want in plain words. Apple's on-device model turns it into one Kolom action. Nothing you say or type leaves this Mac; no account or subscription.")
+        title("Ask Kolom" + shortcuts.suffix(.ask), "Say what you want in plain words. Apple's on-device model looks at what is open and works out what you mean. Nothing you say or type leaves this Mac; no account or subscription.")
         if let reason = AskInterpreter.unavailableReason {
             card("Not available on this Mac", symbol: "exclamationmark.triangle") {
                 Text(reason)
@@ -147,7 +147,7 @@ struct GuideView: View {
         }
         card("Try one", symbol: "sparkles") {
             examples([
-                "3×2 terminals on screen \(screens.count > 1 ? 2 : 1)", "open Safari and Notes", "8 terminals", "show the desktop",
+                "clean this up", "3×2 terminals on screen \(screens.count > 1 ? 2 : 1)", "open Safari and Notes", "8 terminals", "show the desktop",
                 "show the budget window", "put Slack before Safari", "close Notes", "open Notes, then put it first", "next column", "make this half the screen", "move this window to screen 1", "dark theme", "undo that",
             ])
         }

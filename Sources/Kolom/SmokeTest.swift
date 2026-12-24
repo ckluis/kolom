@@ -483,6 +483,29 @@ final class SmokeTest {
             let said = ask(text)
             guard said == answer, order() == expected else { return "ask “\(text)”: \(said) · \(order())" }
         }
+        return checkPlans(ids, order)
+    }
+    /// What the model's plans do: groups, tidying and follow-ups, each undone in one go.
+    private func checkPlans(_ ids: [String], _ order: () -> [String]) -> String? {
+        let screens = model.displays.map(\.id)
+        let desk = delegate.askDesk(screens: screens, names: screens, pointer: 1, source: ids[0])
+        guard ids.allSatisfy({ id in desk.windows.contains { $0.id == id } }), Set(desk.labels).count == desk.windows.count else {
+            return "plans: the desk does not list every window once"
+        }
+        for (action, words) in [
+            (AskAction.gather([ids[4], ids[0], ids[3]], stacked: false), "side by side"), (.gather([ids[0], ids[3]], stacked: true), "Stacked"),
+            (.sizes([ids[0], ids[2]], .share(.third)), "Resized"), (.place([ids[2], ids[3]], first: true), "front"), (.tidy(display: nil), "Tidied"),
+        ] {
+            let before = model.workspaces
+            var said = "no answer"
+            delegate.performPlan(action, screens: screens) { said = "\($0) \($1)" }
+            guard said.hasPrefix("true "), said.contains(words) else { return "plans: \(said)" }
+            guard Set(model.workspaces.values.flatMap(\.windowIDs)) == Set(before.values.flatMap(\.windowIDs)) else { return "plans: windows were lost" }
+            if before.allSatisfy({ model.workspaces[$0.key]?.sameLayout(as: $0.value) == true }) { return "plans: nothing changed (\(said))" }
+            guard case .done = model.undoLayout(), before.allSatisfy({ model.workspaces[$0.key]?.sameLayout(as: $0.value) == true }) else {
+                return "plans: undo did not bring back what was there before \(said)"
+            }
+        }
         return nil
     }
     /// Undo, saved setups and titles, on the same made-up strips.
