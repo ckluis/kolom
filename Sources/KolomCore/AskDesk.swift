@@ -186,7 +186,9 @@ private func resolveStep(_ step: [String: Any], text: String, alone: Bool, desk:
         }
         return .run(.gather(ids, stacked: action == "stack"))
     case "tidy": return .run(.tidy(display: screen))
-    case "show": return ids.isEmpty ? .explain("I found no open window like that.") : .run(ids.count == 1 ? .show(ids[0]) : .gather(ids, stacked: false))
+    case "show": return ids.isEmpty ? .explain("I found no open window like that.") : .run(
+            // "Open my browser" with three of its windows here: the one in use, or the first.
+            ids.count > 1 && AskWords.plural(text) ? .gather(ids, stacked: false) : .show(ids.first { $0 == desk.inUse } ?? ids[0]))
     case "moveToFront": return need(meant) { .place($0, first: true) }
     case "moveToEnd": return need(meant) { .place($0, first: false) }
     case "putBefore", "putAfter", "swap":

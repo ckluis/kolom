@@ -23,6 +23,9 @@ func planChecks() {
         ("everything about kolom", ["pull", "code"]), ("my trip", []), ("make it bigger", []),
     ] { XCTAssertEqual(AskWords.named(text, in: desk).ids, ids) }
 
+    XCTAssertEqual(AskWords.named("close whatever is to do with travel", in: desk).ids, [])
+    XCTAssertTrue(!AskWords.points("quit everything that makes noise") && AskWords.points("close that") && AskWords.points("make that window bigger"))
+    XCTAssertEqual(AskWords.use(window("v", "Safari", "lofi beats – YouTube", "web browser")), "plays video and sound, entertainment")
     // "It" is what was just asked about; "this" is the window in use.
     XCTAssertEqual(AskWords.implied("make it bigger", in: desk), ["slack"])
     var later = desk
@@ -50,6 +53,9 @@ func planChecks() {
     XCTAssertEqual(plan("moveToScreen", "move all the windows on screen 2 to screen 1", on: desk).actions, [.send(["code", "server", "shell"], display: 1)])
     XCTAssertEqual(plan("hideApps", "hide everything except Slack", on: desk).actions, [.hide(apps: ["Safari", "TextEdit", "Visual Studio Code", "Terminal"])])
     XCTAssertEqual(plan("show", "how many browser windows are there", on: desk).actions.count, 1)
+    let all = ["windows": desk.labels]
+    XCTAssertEqual(plan("show", "open my browser", all, on: desk).actions, [.show("budget")])
+    XCTAssertEqual(plan("show", "show my browsers", all, on: desk).actions, [.gather(["budget", "pull"], stacked: false)])
     // Closing has to be said, whatever the model chose.
     XCTAssertEqual(plan("closeWindows", "get the browsers off this screen", on: desk).actions, [.send(["budget", "pull"], display: 2)])
     XCTAssertEqual(plan("quitApps", "I can't see my terminals", on: desk).actions, [.hide(apps: ["Terminal"])])

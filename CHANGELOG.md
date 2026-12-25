@@ -3,6 +3,7 @@
 - **Ask Kolom understands what you mean.** It now sees which windows are open, with their titles and kinds of app, so it can work with ordinary words:
   - groups: "move all the text editors next to each other", "stack the terminals", "close the browser windows"
   - subjects: "show me my spreadsheet", "find the thing I'm writing for my trip"
+  - descriptions: "stack the apps I talk to people in", "close whatever is to do with travel"
   - loose wishes: "clean this up", "I only want to see my code"
   - follow-ups, for three minutes: "now make them bigger", "put it on the other screen", "no, put it back"
   - questions: "what do I have open?", "how many browser windows are there?"

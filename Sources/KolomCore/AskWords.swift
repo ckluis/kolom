@@ -30,6 +30,20 @@ public enum AskWords {
         ("google sheets", "spreadsheet"), (".xlsx", "spreadsheet"), (".numbers", "spreadsheet"), (".csv", "spreadsheet"), ("youtube", "video"),
         ("google slides", "presentation"), (".key", "presentation"), (".pptx", "presentation"), ("google calendar", "calendar"), ("gmail", "email"),
     ]
+    /// What each kind is for, spelled out: the on-device model judges a description by it.
+    public static func use(_ window: AskDesk.Window) -> String {
+        let title = window.title.lowercased()
+        let kind = window.kind == "web browser" ? titleKinds.first { title.contains($0.0) }?.1 ?? window.kind : window.kind
+        let uses = [
+            "web browser": "a web page, about what its title says", "text editor": "writing plain text", "code editor": "programming, writing code",
+            "terminal": "typing commands, programming, running servers", "chat": "messages, talking to people and colleagues", "email": "messages, letters, writing to people",
+            "music": "plays sound, music, entertainment", "podcasts": "plays sound, entertainment", "video": "plays video and sound, entertainment",
+            "notes": "writing notes, about what its title says", "calendar": "appointments, planning", "photos": "pictures", "spreadsheet": "tables and numbers",
+            "presentation": "slides, presenting", "word processor": "writing documents", "design": "drawing, designing", "files": "files and folders",
+            "calls": "calls, meetings, makes sound", "game": "playing, entertainment, makes sound", "developer tool": "programming", "AI assistant": "asking an AI",
+        ]
+        return uses[kind] ?? kind
+    }
     /// Of well-known apps; macOS's own category, passed in, fills in the rest.
     public static func kind(bundleID: String, category: String?) -> String {
         let known: [(String, String)] = [
@@ -72,7 +86,7 @@ public enum AskWords {
         "so", "just", "please", "can", "could", "now", "next", "other", "each", "beside", "side", "together", "left", "right", "first", "last", "front",
         "end", "start", "top", "screen", "display", "monitor", "main", "half", "third", "quarter", "full", "big", "bigger", "small", "smaller", "wide",
         "wider", "narrower", "bit", "little", "everything", "except", "only", "but", "about", "thing", "instead", "then", "after", "before", "above",
-        "below", "new", "file", "stuff", "work", "layout", "setup", "keep", "where", "what", "which", "how", "many", "let", "read", "arrange", "row", "group", "jump", "line", "stack", "send", "throw", "done", "room", "look",
+        "below", "new", "file", "stuff", "work", "layout", "setup", "keep", "where", "what", "which", "how", "many", "let", "read", "arrange", "row", "group", "jump", "line", "stack", "send", "throw", "done", "room", "look", "list",
         "please", "focus", "launch", "both", "same", "time", "again", "off", "away", "over", "under", "near", "around", "between", "someth", "anyth", "s", "m", "d", "re", "ll", "t",
         "do", "possible", "back", "else", "like", "still", "there", "here", "way", "use", "using", "not", "don",
     ]
@@ -123,6 +137,8 @@ public enum AskWords {
         for i in rest.indices.dropLast() where !rest[i].isEmpty && !rest[i + 1].isEmpty {
             let joined = rest[i] + rest[i + 1]
             let ids = desk.windows.filter { words($0.title).contains(joined) || words($0.app).contains(joined) }.map(\.id)
+            // "Whatever has to do with travel" is no to-do list.
+            if joined == "todo", has(text, #"\bto do (with|about|now|it|that|this|here)\b"#) { continue }
             if joined.count > 3, !ids.isEmpty { take(i..<i + 2, ids) }
         }
         for i in rest.indices where rest[i].count > 2 && !filler.contains(rest[i]) {
@@ -158,7 +174,12 @@ public enum AskWords {
         return known.isEmpty || this ? desk.inUse.map { [$0] } ?? [] : known
     }
     /// Whether the request points at windows without naming any: "make it bigger".
-    public static func points(_ text: String) -> Bool { has(text, #"\b(it|them|this|that|those|these)\b"#) }
+    public static func points(_ text: String) -> Bool {
+        // Not the "that" of "everything that makes noise".
+        let text = text.replacingOccurrences(
+            of: #"\b(\w*thing|things|all|ones?|windows?|apps?|stuff|those|these) that\b(?=\s+\w+)"#, with: "", options: [.regularExpression, .caseInsensitive])
+        return has(text, #"\b(it|them|this|that|those|these)\b"#)
+    }
     /// "Hide everything except Slack", "only show my code": the windows named are the ones to keep.
     public static func keeps(_ text: String) -> Bool {
         has(text, #"\b(except|but|only|just|other than|besides|apart from|everything else|all else|concentrate|focus)\b"#)
@@ -179,13 +200,19 @@ public enum AskWords {
     static func together(_ text: String) -> Bool {
         has(text, #"\b(each other|one another|side by side|together|line up|compare|group|gather|next to|beside|stack|both)\b"#)
     }
+    /// Several are asked for: "my browsers", "all the Safari windows".
+    static func plural(_ text: String) -> Bool {
+        if has(text, #"\b(all|every|everything|both|windows|two|three|four|\d+)\b"#) || together(text) { return true }
+        let singles = Set(kinds.flatMap(\.words).map(stem))
+        return text.lowercased().split(whereSeparator: { !$0.isLetter }).map(String.init).contains { stem($0) != $0 && singles.contains(stem($0)) }
+    }
     static func closes(_ text: String) -> Bool {
         has(text, #"\b(clos\w+|quit\w*|kill\w*|exit|shut|end|stop|get rid|done with|finished with|(don.?t|no longer) need|dismiss|throw away|trash)\b"#)
     }
     /// The size in the words, as the model would give it.
     public static func size(_ text: String) -> String? {
         if let share = writtenShare(text) { return share.rawValue }
-        if has(text, #"\b(as (big|wide|large) as|maximi[sz]e\w*|full|fullscreen|whole (screen|width)|fill (the|my) screen|huge)\b"#) { return "Full" }
+        if has(text, #"\b(as (big|wide|large) as|maximi[sz]e\w*|full|fullscreen|whole (screen|width)|fill (the|my) screen|huge|blow \w*( \w+)* ?up|blow up)\b"#) { return "Full" }
         if has(text, #"\b(smaller|narrower|shrink|thinner|less (room|space)|tighter)\b"#) { return "Narrower" }
         if has(text, #"\b(bigger|larger|wider|enlarge|grow|expand|more (room|space)|widen)\b"#) { return "Wider" }
         return nil
