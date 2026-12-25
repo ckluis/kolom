@@ -254,6 +254,8 @@ final class KolomController: ObservableObject {
     /// Alerts that opened behind other windows.
     var alertWatch = AlertWatch()
     var alertsSeen = Date.distantPast
+    /// Columns that macOS draws somewhere else than their app reports.
+    var drawnWatch = DrawnWatch()
     /// The last pass left a window's size or place undecided: it was skipped, is
     /// settling, or is being retried.
     var geometryUndecided = true
@@ -262,7 +264,7 @@ final class KolomController: ObservableObject {
         // Waiting on time alone; nothing on screen need change for these.
         let pending =
             geometryUndecided || !bridge.unresponsivePIDs.isEmpty || !bridge.writeFailures.isEmpty
-            || !startupHold.waiting.isEmpty || alertWatch.isWaiting || absence.isCounting(now: now)
+            || !startupHold.waiting.isEmpty || alertWatch.isWaiting || drawnWatch.isWaiting || absence.isCounting(now: now)
         return quietGate.needsPass(
             bridge.desktopSignature(), at: now, pending: pending, scrolling: Date() < scrollingUntil)
     }
@@ -292,6 +294,33 @@ final class KolomController: ObservableObject {
         frozenApps.remove(pid)
         layoutChanged?()
         scheduleRefresh()
+    }
+    /// Windows macOS draws somewhere else than their app reports; a card in their places
+    /// offers to open the app anew.
+    @Published var stuckWindows: Set<String> = []
+    /// Asks an app to quit, as from its own menu, and opens it again once it has.
+    func reopen(_ pid: pid_t) {
+        guard let app = NSRunningApplication(processIdentifier: pid), let url = app.bundleURL else { return }
+        record("reopen", ["pid": Int(pid)])
+        let name = app.localizedName ?? "The app"
+        guard app.terminate() else {
+            status = "\(name) did not take the request to quit"
+            return
+        }
+        status = "Waiting for \(name) to quit"
+        reopenWhenQuit(app, name: name, url: url, until: Date().addingTimeInterval(60))
+    }
+    private func reopenWhenQuit(_ app: NSRunningApplication, name: String, url: URL, until end: Date) {
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.3) { [weak self] in
+            if app.isTerminated {
+                NSWorkspace.shared.openApplication(at: url, configuration: NSWorkspace.OpenConfiguration())
+                self?.status = "Reopened \(name)"
+            } else if Date() < end {
+                self?.reopenWhenQuit(app, name: name, url: url, until: end)
+            } else {
+                self?.status = "\(name) has not quit; it may be asking to save"
+            }
+        }
     }
     private func noteFrozenApps() {
         let frozen = silence.frozen(silent: bridge.unresponsivePIDs, now: Date().timeIntervalSinceReferenceDate)
@@ -748,7 +777,44 @@ final class KolomController: ObservableObject {
             }
         }
         bringAlertsForward()
+        redrawStuckWindows()
         writeLiveState()
+    }
+    /// A window in view whose app reports the place Kolom gave it, but which is drawn elsewhere.
+    func redrawStuckWindows() {
+        guard enabled, !restoring, NSEvent.pressedMouseButtons == 0, Date() > scrollingUntil, Date() > displayIntentUntil else { return }
+        let shown = bridge.desktopSignature().windows
+        func near(_ a: CGRect, _ b: CGRect) -> Bool {
+            abs(a.minX - b.minX) <= 4 && abs(a.minY - b.minY) <= 4 && abs(a.width - b.width) <= 4 && abs(a.height - b.height) <= 4
+        }
+        let readings = windows.values.compactMap { w -> DrawnWatch.Reading? in
+            guard w.pid != getpid(), !offStrip.contains(w.id), !absentWindows.contains(w.id),
+                !bridge.unresponsivePIDs.contains(w.pid), !bridge.isMoving(w.id), !bridge.isUnfinished(w.id),
+                let expected = expected[w.id], abs(expected.minX - w.frame.minX) <= 4, abs(expected.minY - w.frame.minY) <= 4,
+                let number = windowServerNumber(fromID: w.id, pid: w.pid),
+                let drawn = shown.first(where: { $0.number == number && $0.pid == w.pid }),
+                // Two windows of an app can be taken for each other; then one is drawn there.
+                !shown.contains(where: { $0.pid == w.pid && $0.number != number && near($0.frame, w.frame) })
+            else { return nil }
+            return DrawnWatch.Reading(id: w.id, reported: w.frame, drawn: drawn.frame)
+        }
+        for id in drawnWatch.toNudge(readings, at: Date().timeIntervalSinceReferenceDate) {
+            guard let w = windows[id], let drawn = readings.first(where: { $0.id == id })?.drawn else { continue }
+            logWindowEvent("nudged", id: id, detail: "reported at \(w.frame), drawn at \(drawn)")
+            bridge.nudge(w.element, of: w.pid, at: w.frame)
+        }
+        drawnWatch.retain(Set(windows.keys))
+        if drawnWatch.stuck != stuckWindows {
+            for id in drawnWatch.stuck.subtracting(stuckWindows) {
+                logWindowEvent("stuck", id: id, detail: "macOS does not draw it where its app reports it")
+            }
+            stuckWindows = drawnWatch.stuck
+            layoutChanged?()
+        }
+        // Look again soon rather than at the next periodic check: the user is waiting for it.
+        if drawnWatch.isWaiting {
+            DispatchQueue.main.asyncAfter(deadline: .now() + DrawnWatch.settling + 0.05) { [weak self] in self?.scheduleRefresh() }
+        }
     }
     /// An alert that opened behind the columns comes to the front, once.
     func bringAlertsForward() {

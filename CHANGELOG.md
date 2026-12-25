@@ -16,6 +16,7 @@
 - **Setups from Spotlight, Siri and Shortcuts.** Each setup is in Spotlight as "Set up Writing". For Siri, copy its link from the menu bar icon's menu, under **Setups**, into a shortcut's Open URLs action. `kolom://` links can only show a setup, undo, or fill in the bar.
 - **Ask Kolom opens with ⌃⌥Space**, not ⌥K, which was easy to mix up with the ⌘K of other apps. Choose another key in the guide, under **Moves**. If you switch keyboard languages with ⌃⌥Space, the guide says so there.
 - **Alerts no longer open behind your windows.** When an app opened a window together with an alert, Kolom brought the window forward and covered the alert. And macOS puts an alert of an app you are not using directly behind the front window, where full columns hid it completely. Kolom now keeps alerts above their app's windows, and brings one that opens out of sight to the front once, waiting while you type so that a key press does not answer it.
+- **A window macOS draws off screen no longer leaves an unexplained gap.** After macOS had paused an app in the background, its window could stay drawn past the edge of the screen while the app reported it in its place. Kolom now compares the two, nudges the window once, and if that does not help puts a card in its place that offers to quit and reopen the app.
 
 ## 0.2.40 — 2026-12-23
 
