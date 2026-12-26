@@ -159,22 +159,27 @@ struct RailView: View {
         }
     }
 }
-/// Stands in for a window whose app does not answer.
+/// Stands in for a window whose app does not answer, or that macOS draws somewhere else.
 struct FrozenCard: View {
     @KolomPreference("kolomTheme") var theme = "Light"
     let name: String
     let icon: NSImage
-    let wake: () -> Void
+    let trouble: Trouble
+    let act: () -> Void
+    enum Trouble { case silent, misdrawn }
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 9) {
                 Image(nsImage: icon).resizable().frame(width: 28, height: 28)
-                Text("\(name) isn’t answering").font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                Text(trouble == .silent ? "\(name) isn’t answering" : "\(name) is stuck off screen").font(.system(size: 14, weight: .semibold)).lineLimit(1)
             }
-            Text("Its window can’t be moved here until it does. macOS pauses apps when memory runs out. Force Quit would lose unsaved work.")
+            Text(
+                trouble == .silent
+                    ? "Its window can’t be moved here until it does. macOS pauses apps when memory runs out. Force Quit would lose unsaved work."
+                    : "Its window belongs here, but macOS keeps drawing it somewhere else. Quitting and reopening the app gives it a new window. It may ask you to save first.")
                 .font(.system(size: 11.5)).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
-            Button("Resume \(name)", action: wake).controlSize(.regular)
+            Button(trouble == .silent ? "Resume \(name)" : "Quit and Reopen \(name)", action: act).controlSize(.regular)
         }
         .padding(16).frame(width: 320, height: 176, alignment: .topLeading)
         .background(RoundedRectangle(cornerRadius: 12).fill(.regularMaterial))
@@ -253,6 +258,7 @@ struct CommandsView: View {
                         command("Separate from stack", "") { model.unstack(id) }
                         command("Narrower column", keys.text(.narrower)) { model.resizeColumn(id, .narrower) }
                         command("Wider column", keys.text(.wider)) { model.resizeColumn(id, .wider) }
+                        command("Undo", keys.text(.undo)) { model.undoLayout() }
                         Text("Shared column width").font(.system(size: 11)).padding(.top, 8)
                         Slider(
                             value: Binding(

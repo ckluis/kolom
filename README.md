@@ -60,7 +60,7 @@ There is no notarized download yet. The installer signs your build with a local 
 | **A rail per display** | One icon per window, ⌥1–⌥9 to jump, plus live CPU, memory, network and GPU readings. Click them for a performance dashboard that groups every process under the app responsible for it, and a Disk Map: a treemap of what fills each disk, coloured by kind, with what can be had back hatched. |
 | **Every monitor its own strip** | Each display keeps its own columns, focus and scroll position. Unplug a monitor and its windows move to your main display; plug it back in and they return. |
 | **Clean edges between monitors** | Columns slide off every screen edge cleanly, even between side-by-side monitors ([how](#the-display-staircase)). |
-| **Ask Kolom** | Press ⌥K and type "3×2 terminals on screen 2". It runs on Apple's on-device model ([more](#ask-kolom)). |
+| **Ask Kolom** | Press ⌃⌥Space and say or type "clean this up", "put my browsers side by side" or "3×2 terminals on screen 2". It runs on Apple's on-device model ([more](#ask-kolom)). |
 | **Agent-ready** | `kolomctl` and a local MCP server let Claude Code and other agents read and build your layout ([more](#for-ai-agents)). |
 | **Safe to quit** | Pause or quit and every window goes back where it was. A watchdog restores windows and wallpaper even after a crash. |
 | **Your look** | Light, Dark or your own wallpaper behind the strip. |
@@ -71,24 +71,43 @@ There is no notarized download yet. The installer signs your build with a local 
   <img src="docs/media/ask.png" alt="A 3×2 grid of Terminal windows created by Ask Kolom, with an Undo button" width="640">
 </p>
 
-Press **⌥K** and say what you want:
+Press **⌃⌥Space** and say what you want:
 
 | You type | Kolom does |
 | --- | --- |
 | `3×2 terminals on screen 2` | opens six Terminal windows in a 3×2 grid on your second screen |
 | `8 terminals` | a 4×2 grid on the screen under your pointer |
-| `focus Safari` | brings Safari's window into view |
-| `make this half the screen` · `wider` | resizes the focused window's column |
-| `move this window to screen 1` | moves the focused window to your first screen |
+| `open Safari and Notes` | opens both, or shows the windows they already have; add "on screen 2" to put them there |
+| `open a fresh Safari window` · `new tab in Safari` · `open three new tabs` | uses the app's own command for a new window or tab |
+| `open GitHub in a new Safari tab` · `go to bbc.com` | opens a well-known site by name, or any site by its address |
+| `close Slack and Notes` · `close this window` · `hide Mail` | quits or hides apps, or closes one window; an app with unsaved work still asks |
+| `put Slack before Safari` · `stack Notes under Safari` · `swap Mail and Notes` · `move this to the front` | rearranges the strip |
+| `arrange Slack, Safari, Notes` | puts them first, in that order |
+| `open Notes, then put it first` | runs up to 6 steps in turn |
+| `move all the text editors next to each other` · `stack the terminals` | gathers every window you mean, by app, kind of app or subject |
+| `clean this up` | puts each app's windows together, at one size |
+| `show me my spreadsheet` | finds the window you mean, even when its title says it differently |
+| `now make them bigger` · `no, put it back` | follows up on what you just asked |
+| `what do I have open?` | answers from the windows that are open |
+| `make this half the screen` · `make Safari wider` | resizes a column |
+| `move this window to screen 1` · `move Slack to screen 2` | moves a window to another screen |
 | `show the desktop` · `next column` | scrolls the strip |
+| `save this as Writing` · `set up Writing` | keeps an arrangement, and brings it back: apps, order, widths and screens |
+| `show the Kolom pull request` | finds a window by its title |
+| `why is my Mac slow?` · `which app uses the most memory?` | measures, answers, and can offer to quit one app |
+| `undo that` · `redo` | takes back the last move, resize or setup, or does it again |
 | `dark theme` · `undo that grid` · `pause` | does exactly that |
 
-Apple's on-device model (macOS 26 with Apple Intelligence) turns your sentence into one Kolom action, and Kolom checks it before anything runs:
+Apple's on-device model (macOS 26 with Apple Intelligence) reads your sentence next to the list of your open windows, and Kolom checks its plan before anything runs:
 - grid sizes you type are kept exactly;
 - grids stop at 60 windows;
 - anything it isn't sure about gets an explanation instead of a guess.
 
-Nothing leaves your Mac, and there's no account or subscription. On older macOS, Kolom works as usual and the bar explains what Ask Kolom needs.
+The bar listens as soon as it opens: say what you want, stop talking, and it runs. Start typing and the microphone closes; it also closes after 8 seconds of silence and when the bar does. Closing, quitting, pausing, undoing a grid and grids of more than 12 windows ask first when spoken: say yes or press Return. The microphone button turns listening off for good. macOS asks for the microphone the first time, and Apple's on-device speech model does the transcribing. If that model is not on your Mac yet, macOS downloads it from Apple once.
+
+Saved setups are also in the menu bar icon's menu and in Spotlight. For Siri, choose **Setups → Copy Link for Shortcuts** and paste it in a shortcut's Open URLs action; the shortcut's name is what you say.
+
+No speech or text leaves your Mac, and there's no account or subscription. On older macOS, Kolom works as usual and the bar explains what Ask Kolom needs.
 
 Screens are numbered left to right as they stand on your desk; the bar shows the numbers.
 
@@ -100,10 +119,11 @@ Screens are numbered left to right as they stand on your desk; the bar shows the
 | ⌥← / ⌥→ | previous / next column |
 | ⌥1 … ⌥9 | focus a window |
 | ⌥D | scroll to the desktop |
-| ⌥K | Ask Kolom |
+| ⌃⌥Space | Ask Kolom |
 | ⌃⌥← / ⌃⌥→ | narrower / wider column: a third, half, two thirds, the whole screen, and the width you dragged |
 | ⌃⌥⇧← / ⌃⌥⇧→ | move the window along the strip, or out of its stack |
 | ⌃⌥⇧↑ / ⌃⌥⇧↓ | move it up or down its stack; on its own, stack it with the column beside it |
+| ⌃⌥Z | undo the last change to the layout |
 | ⌃⌥K | move the focused window: before, after, above, below, another display |
 | ⌥M | Kolom commands |
 
@@ -146,7 +166,7 @@ See [SECURITY.md](SECURITY.md) to report a vulnerability.
 Kolom is alpha software. It runs daily on a three-monitor desk, and 25 groups of core checks cover layout, stacks, grids, displays, recovery, the staircase and Ask Kolom's checks. Sleep and wake, DisplayLink docks and broad app compatibility still need more live testing. [docs/SPEC.md](docs/SPEC.md) lists what is built and what is partial.
 
 **Known limits:**
-- The global ⌥ shortcuts take over the characters those keys would type (⌥K no longer types "˚"; on a German layout, ⌥5–⌥9 type `[ ] | { }`). Change or switch off any of them in the guide, under **Moves**.
+- The global ⌥ shortcuts take over the characters those keys would type (⌥D no longer types "∂"; on a German layout, ⌥5–⌥9 type `[ ] | { }`). Change or switch off any of them in the guide, under **Moves**.
 - A window can't span two displays.
 
 Found a bug? [Open an issue](https://github.com/ckluis/kolom/issues/new?template=bug_report.yml) and include the output of `python3 -I scripts/live-check.py`.

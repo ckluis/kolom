@@ -44,6 +44,7 @@
   const kolomIcon = '<svg viewBox="0 0 40 40" aria-hidden="true"><rect x="1" y="1" width="38" height="38" rx="9.5" fill="#10120e"/><rect x="8" y="10" width="7" height="20" rx="2" fill="#eeede6"/><rect x="17" y="10" width="7" height="9" rx="2" fill="#eeede6"/><rect x="17" y="21" width="7" height="9" rx="2" fill="#eeede6"/><rect x="26" y="10" width="7" height="20" rx="2" fill="#d4ff4a"/></svg>';
   const sparkle = '<svg viewBox="0 0 30 30" aria-hidden="true"><defs><linearGradient id="dm-sp" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#d4ff4a"/><stop offset="1" stop-color="#7cc4ff"/></linearGradient></defs><path d="M13.5 2.5l2.9 7.6 7.6 2.9-7.6 2.9-2.9 7.6-2.9-7.6L3 13l7.6-2.9Z" fill="url(#dm-sp)"/><path d="M23.5 19l1.2 3.1 3.1 1.2-3.1 1.2-1.2 3.1-1.2-3.1-3.1-1.2 3.1-1.2Z" fill="url(#dm-sp)"/></svg>';
   const lock = '<svg viewBox="0 0 14 14" aria-hidden="true"><rect x="2.5" y="6" width="9" height="6.5" rx="1.6" fill="currentColor"/><path d="M4.5 6V4.6a2.5 2.5 0 0 1 5 0V6" fill="none" stroke="currentColor" stroke-width="1.4"/></svg>';
+  const mic = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8.5" y="2.5" width="7" height="12" rx="3.5" fill="currentColor"/><path d="M5 11.5a7 7 0 0 0 14 0M12 18.5V22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/><path class="off" d="M4 3l16 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>';
   const icoOk = '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8" fill="#d4ff4a"/><path d="m5.4 9.2 2.4 2.4 4.8-5" fill="none" stroke="#10120e" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>';
   const icoNo = '<svg viewBox="0 0 18 18" aria-hidden="true"><circle cx="9" cy="9" r="8" fill="#ffb08f"/><path d="M9 4.8v5.2M9 12.6v.4" stroke="#10120e" stroke-width="1.9" stroke-linecap="round"/></svg>';
   const spark = (c) => `<svg class="spark ${c}" viewBox="0 0 100 40" preserveAspectRatio="none"><polygon/><polyline/></svg>`;
@@ -63,9 +64,9 @@
     </aside>
     <nav class="d-rail" aria-label="Kolom rail"><div class="r-list"></div><div class="r-bot"><button class="r-help" type="button" aria-label="Open the Kolom guide">?</button><button class="r-res" type="button" aria-label="Performance: CPU, memory and network"><span><em>CPU</em><b data-r="cpu">18%</b></span><span><em>MEM</em><b data-r="mem">61%</b></span><span><em>NET</em><b data-r="net">1.4M</b></span></button></div></nav>
     <div class="d-mb"><i class="mb-logo"></i><b class="mb-app">Browser</b><span class="mb-menus"></span><span class="mb-r"><button class="mb-kolom" type="button" aria-label="Kolom commands (Option-M)">${glyph}</button><i class="mb-batt"></i><span>Sun 26 Oct 9:41</span></span></div>
-    <div class="d-menu" role="menu" aria-label="Kolom menu"><p><span>Kolom</span><span></span></p><button type="button" role="menuitem" data-m="pause"><span>Pause and restore windows</span></button><button type="button" role="menuitem" data-m="ask"><span>Ask Kolom…</span><kbd>⌥K</kbd></button><hr><button type="button" role="menuitem" data-m="prev"><span>Previous column</span><kbd>⌥←</kbd></button><button type="button" role="menuitem" data-m="next"><span>Next column</span><kbd>⌥→</kbd></button><button type="button" role="menuitem" data-m="desk"><span>Show the desktop</span><kbd>⌥D</kbd></button><hr><button type="button" role="menuitem" data-m="perf"><span>Performance</span></button><button type="button" role="menuitem" data-m="guide"><span>Open the guide</span></button></div>
-    <div class="d-guide" role="dialog" aria-label="Kolom guide"><b>Welcome to Kolom</b><small>The built-in guide. It lives behind the ? in the rail.</small><ul><li><kbd>2 fingers</kbd><span>Swipe sideways to scroll the strip</span></li><li><kbd>⌥1 – ⌥9</kbd><span>Jump to a window</span></li><li><kbd>drag icon</kbd><span>Drop it on another icon to stack</span></li><li><kbd>⌥K</kbd><span>Ask Kolom for a layout</span></li></ul></div>
-    <div class="d-ask" role="dialog" aria-label="Ask Kolom"><div class="ask-bar">${sparkle}<input class="ask-in" type="text" placeholder="Ask Kolom" aria-label="Ask Kolom" autocomplete="off" autocapitalize="off" spellcheck="false"><span class="ask-badge">${lock}On this Mac</span></div><div class="ask-chips"><button type="button">3×2 terminals</button><button type="button">focus Music</button><button type="button">show the desktop</button></div><div class="ask-status"></div></div>
+    <div class="d-menu" role="menu" aria-label="Kolom menu"><p><span>Kolom</span><span></span></p><button type="button" role="menuitem" data-m="pause"><span>Pause and restore windows</span></button><button type="button" role="menuitem" data-m="ask"><span>Ask Kolom…</span><kbd>⌃⌥Space</kbd></button><hr><button type="button" role="menuitem" data-m="prev"><span>Previous column</span><kbd>⌥←</kbd></button><button type="button" role="menuitem" data-m="next"><span>Next column</span><kbd>⌥→</kbd></button><button type="button" role="menuitem" data-m="desk"><span>Show the desktop</span><kbd>⌥D</kbd></button><hr><button type="button" role="menuitem" data-m="perf"><span>Performance</span></button><button type="button" role="menuitem" data-m="guide"><span>Open the guide</span></button></div>
+    <div class="d-guide" role="dialog" aria-label="Kolom guide"><b>Welcome to Kolom</b><small>The built-in guide. It lives behind the ? in the rail.</small><ul><li><kbd>2 fingers</kbd><span>Swipe sideways to scroll the strip</span></li><li><kbd>⌥1 – ⌥9</kbd><span>Jump to a window</span></li><li><kbd>drag icon</kbd><span>Drop it on another icon to stack</span></li><li><kbd>⌃⌥Space</kbd><span>Ask Kolom, out loud or typed</span></li></ul></div>
+    <div class="d-ask" role="dialog" aria-label="Ask Kolom"><div class="ask-bar">${sparkle}<input class="ask-in" type="text" placeholder="Ask Kolom" aria-label="Ask Kolom" autocomplete="off" autocapitalize="off" spellcheck="false"><span class="ask-mic" aria-hidden="true">${mic}</span><span class="ask-badge">${lock}On this Mac</span></div><div class="ask-chips"><button type="button">stack the apps I talk to people in</button><button type="button">close Mail</button><button type="button">3×2 terminals</button></div><div class="ask-status"></div></div>
     <div class="d-toast" role="status"><i></i><span class="t-msg"></span><button type="button" hidden></button></div>
     <div class="d-fx" aria-hidden="true"><div class="fx-ring"></div><div class="fx-drop"></div><div class="fx-drag"></div><div class="fx-fingers"><i></i><i></i></div><div class="fx-keys"></div><div class="fx-cur"><svg viewBox="0 0 26 38"><path d="M2.5 2.5v28.2l6.9-6.6 4.6 10.6 4.9-2.1-4.5-10.4h9.6Z" fill="#111" stroke="#fff" stroke-width="2" stroke-linejoin="round"/></svg></div></div>`;
   fit.appendChild(scene);
@@ -81,7 +82,7 @@
   const perfBody = q('.pf-t tbody');
 
   /* ---------- state ---------- */
-  const S = { cols: [], wins: {}, focus: 'browser', offset: 0, b: RAIL + GAP, paused: false, perf: false, ask: false, grid: null, preview: null, epoch: 0, touched: false };
+  const S = { cols: [], wins: {}, focus: 'browser', offset: 0, b: RAIL + GAP, paused: false, perf: false, ask: false, grid: null, preview: null, epoch: 0, touched: false, last: null, setups: {} };
   let gridSeq = 0;
 
   function addWin(id, app, variant, title, extra) {
@@ -412,19 +413,194 @@
     scene.classList.add('ask-on');
     scene.classList.remove('ask-busy');
     askIn.value = '';
+    pending = null;
+    // The page never uses the visitor's microphone: listening is only acted out.
+    listening(!user);
     setStatus('');
     if (user) setTimeout(() => askIn.focus({ preventScroll: true }), RM ? 0 : 80);
   }
   function closeAsk() {
     S.ask = false;
+    pending = null;
+    listening(false);
     scene.classList.remove('ask-on', 'ask-busy');
     if (document.activeElement === askIn) fit.focus({ preventScroll: true });
   }
+  let pending = null;  // a spoken close, waiting for a yes
+  function listening(on) {
+    scene.classList.toggle('ask-hear', on);
+    askIn.placeholder = on ? 'Say what you want, or type…' : 'Type here. On your Mac, just talk.';
+  }
   function setStatus(html, cls) { askStatus.className = 'ask-status' + (cls ? ' ' + cls : ''); askStatus.innerHTML = html; }
 
-  const NAMES = [['browser', /\b(browser|safari|web|docs?)\b/], ['code', /\b(code|editor|xcode)\b/], ['terminal', /\b(terminal|shell|zsh)\b/], ['notes', /\bnotes?\b/], ['calendar', /\bcal(endar)?\b/], ['music', /\bmusic\b/], ['chat', /\b(chat|messages)\b/], ['mail', /\b(e?mail|inbox)\b/]];
+  const NAMES = [['browser', /\b(browser|safari|web|docs?)\b/], ['code', /\b(code|editor|xcode)\b/], ['terminal', /\b(terminal|shell|zsh)\b/], ['notes', /\bnotes?\b/], ['calendar', /\bcal(endar)?\b/], ['music', /\bmusic\b/], ['chat', /\b(chat|messages|slack)\b/], ['mail', /\b(e?mail|inbox)\b/]];
+  const nameOf = (id) => S.wins[id] ? S.wins[id].name : A.APPS[id].name;
+  const list = (ids) => ids.map(nameOf).join(' and ');
+  const PEOPLE = /\b(talk|speak|write|chat)\w* (to|with) (people|friends|others)\b|\b(messaging|chat|communication) apps\b/;
+  /** The apps named in the text, in the order they were said. */
+  function appsIn(t) {
+    if (PEOPLE.test(t)) return ['chat', 'mail'].filter((id) => S.wins[id]);
+    return NAMES.map(([app, re]) => [app, t.search(re)]).filter((x) => x[1] >= 0).sort((a, b) => a[1] - b[1]).map((x) => x[0]);
+  }
+  function openWins(ids) {
+    ids.forEach((id) => {
+      if (S.wins[id]) return;
+      const c = CAT.find((x) => x[0] === id);
+      addWin(c[0], c[1], c[2], c[3]);
+      S.cols.splice(S.wins[S.focus] ? colOf(S.focus) + 1 : S.cols.length, 0, { w: sc(c[4]), ids: [id] });
+      S.focus = id;
+    });
+    focusWin(ids[0]);
+  }
+  function closeWins(ids) {
+    const at = Math.max(0, colOf(S.focus));
+    ids.forEach((id) => {
+      const w = S.wins[id];
+      if (!w) return;
+      delete S.wins[id];
+      w.el.classList.add('leaving');
+      setTimeout(() => w.el.remove(), 420);
+    });
+    S.cols.forEach((c) => { c.ids = c.ids.filter((id) => S.wins[id]); });
+    S.cols = S.cols.filter((c) => c.ids.length);
+    if (!S.wins[S.focus]) S.focus = S.cols.length ? S.cols[Math.min(at, S.cols.length - 1)].ids[0] : null;
+    layout();
+    glide(S.focus ? revealOff(colOf(S.focus)) : 0);
+  }
+  /** Takes a window out of its column and puts it in one of its own at `where(cols)`. */
+  function putWin(id, where) {
+    const src = S.cols[colOf(id)];
+    src.ids.splice(src.ids.indexOf(id), 1);
+    if (!src.ids.length) S.cols.splice(S.cols.indexOf(src), 1);
+    S.cols.splice(where(), 0, { w: src.w, ids: [id] });
+    S.focus = id;
+    layout();
+    glide(revealOff(colOf(id)));
+    flash(id);
+  }
+  function swapWins(a, b) {
+    const ca = S.cols[colOf(a)], cb = S.cols[colOf(b)], ia = ca.ids.indexOf(a), ib = cb.ids.indexOf(b);
+    ca.ids[ia] = b; cb.ids[ib] = a;
+    if (ca.ids.length === 1 && cb.ids.length === 1) { const w = ca.w; ca.w = cb.w; cb.w = w; }
+    focusWin(a);
+  }
+  /** What “undo that” puts back: the strip as it was before the last request that moved something. */
+  const snap = () => ({ cols: S.cols.map((c) => ({ w: c.w, ids: c.ids.slice() })), focus: S.focus, offset: S.offset });
+  function putBack(was) {
+    const kept = was.cols.reduce((a, c) => a.concat(c.ids), []);
+    const cols = was.cols.map((c) => ({ w: c.w, ids: c.ids.filter((id) => S.wins[id]) }));
+    // Windows opened since stay, after the ones that were there.
+    S.cols.forEach((c) => cols.push({ w: c.w, ids: c.ids.filter((id) => kept.indexOf(id) < 0) }));
+    S.cols = cols.filter((c) => c.ids.length);
+    if (S.wins[was.focus]) S.focus = was.focus;
+    layout();
+    glide(clamp(was.offset, 0, endOff()));
+  }
+  function undoMove() {
+    const was = S.last;
+    if (!was) return;
+    S.last = null;
+    putBack(was);
+    mark('undo');
+  }
+  function stackWins(ids) {
+    const into = S.cols[colOf(ids[0])], w = into.w;
+    S.cols.forEach((c) => { if (c !== into) c.ids = c.ids.filter((id) => ids.indexOf(id) < 0); });
+    into.ids = ids.concat(into.ids.filter((id) => ids.indexOf(id) < 0));
+    into.w = w;
+    S.cols = S.cols.filter((c) => c.ids.length);
+    focusWin(ids[0]);
+    ids.forEach(flash);
+  }
+  function besideWins(ids) {
+    ids.slice(1).forEach((id, i) => putWin(id, () => colOf(ids[i]) + 1));
+    const w = Math.round((vw() + GAP) / ids.length - GAP);
+    ids.forEach((id) => { S.cols[colOf(id)].w = w; });
+    S.focus = ids[0];
+    layout();
+    glide(clamp(colX(colOf(ids[0])), 0, endOff()));
+  }
+  function browserTab(variant, title) {
+    if (!S.wins.browser) openWins(['browser']);
+    const w = S.wins.browser;
+    w.variant = variant; w.title = title;
+    w.el.querySelector('.win-t').textContent = title;
+    w.el.querySelector('.win-b').innerHTML = A.content(w);
+  }
+  const cap = (x) => x[0].toUpperCase() + x.slice(1);
+  function saveSetup(name) { S.setups[name] = snap(); }
+  function showSetup(name) {
+    const was = S.setups[name];
+    was.cols.forEach((c) => c.ids.forEach((id) => {
+      const k = CAT.find((x) => x[0] === id);
+      if (k && !S.wins[id]) { addWin(k[0], k[1], k[2], k[3]); S.cols.push({ w: c.w, ids: [id] }); }
+    }));
+    putBack(was);
+  }
+  /** Questions, setups, tabs and undo; null leaves the request to the rest of interpret(). */
+  function understand(t) {
+    let m;
+    if (/\b(undo|put (it|that|them) back)\b/.test(t)) {
+      if (S.last) return { say: 'Putting your windows back', run: undoMove };
+      return S.grid ? { say: 'Removing the last grid', run: undoGrid } : { say: 'There’s nothing to undo yet.' };
+    }
+    if ((m = t.match(/\bsave (?:this|it|that) as (?:my )?([\w ]+?)\W*$/))) return { say: `Saved “${cap(m[1])}”. Say “set up ${cap(m[1])}” to get it back.`, answer: () => saveSetup(m[1]) };
+    if ((m = t.match(/\bset up (?:my )?([\w ]+?)\W*$/))) return S.setups[m[1]] ? { say: `Setting up “${cap(m[1])}”`, moves: true, run: () => showSetup(m[1]) } : { say: `No setup called “${cap(m[1])}” yet. Say “save this as ${cap(m[1])}” first.` };
+    if (/\bwhat\b.*\bopen\b/.test(t)) { const names = Object.keys(S.wins).filter((id) => !S.wins[id].grid).map(nameOf); return { say: `${Object.keys(S.wins).length} windows: ${names.join(', ')}${S.grid ? ' and a Terminal grid' : ''}`, answer: () => {} }; }
+    if (/\bslow\b|\bmost (memory|cpu)\b/.test(t)) {
+      const r = renderReadout(), by = /memory/.test(t) ? 1 : 0;
+      const top = Object.keys(S.wins).sort((a, b) => APPLOAD[S.wins[b].app][by] - APPLOAD[S.wins[a].app][by])[0];
+      return { say: `CPU is at ${r.cpu}%, memory at ${r.mem}%.${top ? ` ${nameOf(top)} uses the most${by ? ' memory' : ''}.` : ''}`, answer: () => {} };
+    }
+    if (/\bgithub\b/.test(t)) return { say: 'Opening GitHub in a new tab', app: 'browser', run: () => { browserTab('github', 'GitHub'); focusWin('browser'); } };
+    if (/\b(new|fresh|blank|another) (\w+ )?tabs?\b/.test(t)) return { say: 'Opening a new tab', app: 'browser', run: () => { browserTab('blank', 'New tab'); focusWin('browser'); } };
+    if (/\b(new|fresh|another) (\w+ )?window\b/.test(t) || /\w\.(com|org|net|io|dev)\b/.test(t)) return { say: 'This demo can’t open that. On your Mac, Kolom does.' };
+    return null;
+  }
+  /** Closing, reordering and resizing; null leaves the request to the rest of interpret(). */
+  function rearrange(t) {
+    const apps = appsIn(t), self = /\b(this|it|the) ?(window|one|column)?\b/.test(t) && S.wins[S.focus] ? S.focus : null;
+    const gone = (ids) => { const id = ids.find((x) => !S.wins[x]); return id && { say: `${nameOf(id)} isn’t open. Try “open ${nameOf(id)}”.` }; };
+    if (/\b(close|quit|hide)\b/.test(t)) {
+      const ids = apps.length ? apps : self ? [self] : [];
+      if (!ids.length) return { say: 'Which app? Try “close Mail”.' };
+      const hide = /\bhide\b/.test(t);
+      return gone(ids) || { say: `${hide ? 'Hiding' : 'Closing'} ${list(ids)}`, confirm: hide ? '' : `Close ${list(ids)}?`, run: () => closeWins(ids) };
+    }
+    if (/\b(open|launch|start)\b/.test(t) && apps.length) return { say: `Opening ${list(apps)}`, app: apps.length === 1 ? apps[0] : null, run: () => openWins(apps) };
+    const stack = /\bstack\b/.test(t), beside = /\b(side by side|next to each other)\b/.test(t);
+    if (stack || beside) {
+      if (/\b(browsers|terminals|editors)\b/.test(t)) return { say: 'This demo has one of those open. Try “put Notes and Code side by side”.' };
+      if (apps.length < 2) return { say: `Which apps? Try “${stack ? 'stack Notes and Music' : 'put Notes and Code side by side'}”.` };
+      if (apps.length > 3) return { say: 'Three at most fit together here.' };
+      const ids = /\b(under|below|beneath)\b/.test(t) ? apps.slice().reverse() : apps;
+      return gone(ids) || { say: `${stack ? 'Stacking' : 'Lining up'} ${list(ids)}`, moves: true, run: () => (stack ? stackWins(ids) : besideWins(ids)) };
+    }
+    if (/\b(swap|switch)\b/.test(t) && apps.length === 2) return gone(apps) || { moves: true, say: `Swapping ${list(apps)}`, run: () => swapWins(apps[0], apps[1]) };
+    const share = /two.thirds|2\/3/.test(t) ? 2 / 3 : /\bthird\b|1\/3/.test(t) ? 1 / 3 : /\bhalf\b/.test(t) ? 0.5 : /\b(full|whole)\b/.test(t) ? 1 : 0;
+    const step = /\bwider\b/.test(t) ? 1.25 : /\bnarrower\b/.test(t) ? 0.8 : 0;
+    if (share || step) {
+      const id = apps[0] || (S.wins[S.focus] ? S.focus : null);
+      if (!id) return null;
+      return gone([id]) || { moves: true, say: `Resizing ${nameOf(id)}`, app: id, run: () => { const c = S.cols[colOf(id)]; c.w = Math.round(clamp(share ? (vw() + GAP) * share - GAP : c.w * step, sc(260), vw())); focusWin(id); } };
+    }
+    if (!/\b(move|put|place|bring|send|slide|shift)\b/.test(t) || /(screen|display|monitor)/.test(t)) return null;
+    const side = /\b(before|left of|in front of)\b/.test(t) ? 0 : /\b(after|right of|next to|beside|behind)\b/.test(t) ? 1 : -1;
+    if (side >= 0) {
+      const a = apps.length > 1 ? apps[0] : self, b = apps[apps.length - 1];
+      if (!a || !b || a === b) return { say: 'Beside which app? Try “put Notes before Code”.' };
+      return gone([a, b]) || { moves: true, say: `Putting ${nameOf(a)} ${side ? 'after' : 'before'} ${nameOf(b)}`, app: a, run: () => putWin(a, () => colOf(b) + side) };
+    }
+    const a = apps[0] || self, first = /\b(first|front|beginning|start)\b/.test(t), last = /\b(last|end|back)\b/.test(t);
+    if (!a || !(first || last)) return null;
+    return gone([a]) || { moves: true, say: `Putting ${nameOf(a)} ${first ? 'first' : 'last'}`, app: a, run: () => putWin(a, () => (first ? 0 : S.cols.length)) };
+  }
+  /** "Open Music, then put it first": each step is understood once the one before it is done. */
+  const stepsOf = (text) => text.split(/[,.;]?\s*\b(?:and\s+)?then\b,?\s*|;\s*/i).map((x) => x.trim()).filter(Boolean);
   function interpret(text) {
     const t = text.toLowerCase().replace(/[×✕]/g, 'x');
+    const plain = understand(t);
+    if (plain) return plain;
     let m = t.match(/(\d+)\s*(?:x|by|\*)\s*(\d+)/), c = 0, r = 0, n = 0;
     if (m) { c = +m[1]; r = +m[2]; n = c * r; }
     else if ((m = t.match(/(\d+)\s*(?:terminals?|terms?|shells?|windows?)/))) { n = +m[1]; r = n <= 3 ? 1 : n <= 8 ? 2 : 3; c = Math.ceil(n / r); }
@@ -434,7 +610,8 @@
       if (r > 6) return { say: 'Too tall for this screen. Try six rows or fewer.' };
       return { say: n === c * r ? `Terminal grid · ${c} × ${r}` : `${n} Terminal windows`, run: () => makeGrid(c, r, n) };
     }
-    if (/\bundo\b/.test(t)) return S.grid ? { say: 'Removing the last grid', run: undoGrid } : { say: 'There’s no grid to undo yet.' };
+    const moved = rearrange(t);
+    if (moved) return moved;
     if (/desktop/.test(t)) return { say: 'Showing the desktop', run: desktop };
     if (/\bnext\b/.test(t)) return { say: 'Next column', run: () => stepCol(1) };
     if (/\b(prev|previous|back)\b/.test(t)) return { say: 'Previous column', run: () => stepCol(-1) };
@@ -448,29 +625,69 @@
     for (const [app, re] of NAMES) {
       if (re.test(t)) {
         const id = order().find((x) => S.wins[x].app === app);
-        if (id) return { say: `Focusing ${A.APPS[app].name}`, run: () => { focusWin(id); mark('focus'); } };
+        if (id) return { say: `Focusing ${A.APPS[app].name}`, app: id, run: () => { focusWin(id); mark('focus'); } };
+        return { say: `${A.APPS[app].name} isn’t open. Try “open ${A.APPS[app].name}”.` };
       }
     }
-    return { say: 'Kolom didn’t catch that. Try “3×2 terminals”.' };
+    return { say: 'Kolom didn’t catch that. Try “stack Notes and Music”.' };
   }
-  function submit(text) {
+  function submit(text, spoken) {
+    if (pending) { const go = pending; pending = null; return go(); }
     text = (text || '').trim();
     if (!text) return Promise.resolve();
-    const ep = S.epoch, r = interpret(text);
+    const ep = S.epoch, steps = stepsOf(text);
+    let app = null, before = null;
+    const live = () => ep === S.epoch;
+    const fail = (say) => { setStatus(`${icoNo}<span class="bad">${A.esc(say)}</span>`); scene.classList.remove('ask-busy'); return null; };
+    const next = (i) => {
+      if (!live()) return null;
+      if (i >= steps.length) { mark('ask'); return null; }
+      const r = interpret(app ? steps[i].replace(/\bit\b/i, nameOf(app)) : steps[i]);
+      if (r.answer) {
+        if (!S.ask) openAsk(true);
+        r.answer();
+        scene.classList.remove('ask-busy');
+        setStatus(`${icoOk}<span class="ok">${A.esc(r.say)}</span>`);
+        mark('ask');
+        return null;
+      }
+      if (!r.run) { if (!S.ask) openAsk(true); return fail(r.say); }
+      app = r.app || app;
+      const go = () => {
+        if (!live()) return null;
+        setStatus(`${icoOk}<span class="ok">${A.esc(r.say)}</span>`);
+        return sleep(RM ? 0 : 520).then(() => {
+          if (!live()) return null;
+          closeAsk();
+          // A request with several steps is undone as one.
+          if (r.moves) { before = before || snap(); S.last = before; }
+          r.run();
+          return sleep(RM || i + 1 >= steps.length ? 0 : 950).then(() => next(i + 1));
+        });
+      };
+      if (!spoken || !r.confirm) return go();
+      scene.classList.remove('ask-busy');
+      setStatus(`<span>${A.esc(r.confirm)} Say yes, or press ↩</span><button type="button" class="ask-yes">Yes</button>`);
+      pending = go;
+      return null;
+    };
+    listening(false);
     scene.classList.add('ask-busy');
     setStatus('<span>Thinking on this Mac…</span>', 'think');
-    return sleep(RM ? 0 : 900).then(() => {
-      if (ep !== S.epoch) return null;
-      if (!r.run) { setStatus(`${icoNo}<span class="bad">${A.esc(r.say)}</span>`); scene.classList.remove('ask-busy'); return null; }
-      setStatus(`${icoOk}<span class="ok">${A.esc(r.say)}</span>`);
-      return sleep(RM ? 0 : 520).then(() => { if (ep !== S.epoch) return; closeAsk(); r.run(); });
-    });
+    return sleep(RM ? 0 : 900).then(() => next(0));
   }
+  /** Acts out speaking: the words arrive one by one, then a pause sends them. */
   function askRun(text) {
     if (S.paused) resume();
-    if (!S.ask) openAsk(false);
-    askIn.value = text;
-    return submit(text);
+    openAsk(false);
+    const ep = S.epoch, words = text.split(' ');
+    const say = (i) => {
+      if (ep !== S.epoch || !S.ask) return null;
+      if (i > words.length) return submit(text, true);
+      askIn.value = words.slice(0, i).join(' ');
+      return sleep(RM ? 0 : i === words.length ? 600 : 200).then(() => say(i + 1));
+    };
+    return say(1);
   }
 
   function makeGrid(c, r, n) {
@@ -478,6 +695,7 @@
     if (S.grid) undoGrid(true);
     const ep = S.epoch;
     const at = S.focus && !atDesk() && colOf(S.focus) >= 0 ? colOf(S.focus) + 1 : S.cols.length;
+    S.last = null;
     const v = vw();
     const cw = Math.max(sc(260), (v - GAP * (c - 1)) / c);
     const ids = [], cols = [];
@@ -509,7 +727,6 @@
     setTimeout(() => { if (ep === S.epoch) gridBox.classList.remove('on'); }, 2600);
     setTimeout(() => ids.forEach((id) => S.wins[id] && S.wins[id].el.classList.remove('spawn')), 900 + n * 55);
     toast(`Made a ${n === c * r ? c + '×' + r : n + '-window'} Terminal grid`, 'Undo', () => undoGrid());
-    mark('ask');
   }
   function undoGrid(silent) {
     if (!S.grid) return;
@@ -693,7 +910,7 @@
       async to(el, dx, dy, dur) { const r = rectL(el); await g.move(r.x + r.w / 2 + (dx || 0), r.y + r.h / 2 + (dy || 0), dur); },
       async click() { chk(); curEl.classList.add('down'); ripple(G.x, G.y); await g.wait(140); curEl.classList.remove('down'); },
       async keys(list, after) { chk(); showKeys(list); await g.wait(after || 300); },
-      async type(text, per) { for (const ch of text) { chk(); askIn.value += ch; await g.wait(per || 80); } },
+      async say(text) { for (const word of text.split(' ')) { chk(); askIn.value += (askIn.value ? ' ' : '') + word; await g.wait(230); } },
       async swipe(target, dur) {
         chk();
         stopTween('offset');
@@ -826,22 +1043,21 @@
       }
     },
     {
-      title: 'Ask for a layout. Get it.',
-      hint: 'Press <kbd>⌥K</kbd> and type — or pick a suggestion.',
-      done: 'One sentence, a whole Terminal grid. <b>Undo</b> takes it away.',
+      title: 'Say it. Your windows move.',
+      hint: 'Pick one, or press <kbd>⌃⌥Space</kbd> and type your own.',
+      done: 'Done. On your Mac you just say it.',
       reset() { S.focus = 'code'; S.offset = colX(1); },
       target: null,
       react: (ev) => ev === 'ask',
-      end() { makeGrid(3, 2, 6); },
-      extras: [['3×2 terminals', () => askRun('3×2 terminals')], ['focus Music', () => askRun('focus Music')], ['show the desktop', () => askRun('show the desktop')], ['Undo', () => undoGrid(), () => !!S.grid]],
+      end() { putWin('music', () => 0); mark('ask'); },
+      extras: [['stack the apps I talk to people in', () => askRun('stack the apps I talk to people in')], ['open GitHub', () => askRun('open GitHub in a new tab')], ['close Mail', () => askRun('close Mail')], ['Undo', () => { if (S.last) undoMove(); else undoGrid(); }, () => !!(S.last || S.grid)]],
       async ghost(g) {
         await g.wait(350);
-        await g.keys(['⌥', 'K'], 220); openAsk(false);
+        await g.keys(['⌃', '⌥', 'Space'], 220); openAsk(false);
         await g.wait(650);
-        await g.type('3×2 terminals', 85);
-        await g.wait(420);
-        await g.keys(['↩'], 60);
-        await submit(askIn.value);
+        await g.say('open Music, then put it first');
+        await g.wait(700);
+        await submit(askIn.value, true);
         await g.wait(3000);
       }
     },
@@ -878,8 +1094,9 @@
   /* ---------- caption ---------- */
   const titleEl = dm.querySelector('.dm-title'), hintEl = dm.querySelector('.dm-hint'), hintTxt = hintEl.querySelector('span');
   const showBtn = dm.querySelector('.dm-show'), xsEl = dm.querySelector('.dm-xs'), aiEl = dm.querySelector('.dm-ai');
-  const chBtns = Array.from(dm.querySelectorAll('.dm-ch'));
-  let cur = 0;
+  const chBtns = Array.from(dm.querySelectorAll('.dm-ch')).sort((a, b) => a.dataset.ch - b.dataset.ch);
+  const ORDER = [4, 0, 1, 2, 3, 5];  // as the buttons stand on the page
+  let cur = ORDER[0];
   function setHint(html, done) { hintTxt.innerHTML = html; hintEl.classList.toggle('done', !!done); }
   function mark(ev) {
     const res = CH[cur].react(ev);
@@ -923,8 +1140,10 @@
       el.style.transitionDelay = '';
     });
     S.cols = CAT.map((c) => ({ w: sc(c[4]), ids: [c[0]] }));
-    S.paused = false; S.perf = false; S.ask = false; S.grid = null; S.preview = null;
-    scene.classList.remove('paused', 'perf-on', 'ask-on', 'menu-on', 'guide-on', 'ask-busy');
+    S.paused = false; S.perf = false; S.ask = false; S.grid = null; S.preview = null; S.last = null; S.setups = {};
+    if (S.wins.browser.variant !== CAT[0][2]) browserTab(CAT[0][2], CAT[0][3]);
+    scene.classList.remove('paused', 'perf-on', 'ask-on', 'menu-on', 'guide-on', 'ask-busy', 'ask-hear');
+    pending = null;
     resBtn.classList.remove('on'); helpBtn.classList.remove('on'); mbKolom.classList.remove('on');
     menuPause.classList.remove('hot'); toastBtn.classList.remove('hot');
     setLook('wallpaper');
@@ -980,7 +1199,7 @@
       if (j === i) { void u.offsetWidth; u.style.transition = `width ${dur}ms linear`; u.style.width = '100%'; }
     });
   }
-  const DUR = [7600, 12400, 9800, 7400, 9600, 10800];
+  const DUR = [7600, 12400, 9800, 7400, 11200, 10800];
   function stopTour() { T.tok++; T.on = false; chBtns.forEach((b) => b.classList.remove('is-touring')); }
   async function tour() {
     if (RM || engagedFlag || T.on) return;
@@ -995,7 +1214,7 @@
       if (t !== T.tok || !ok) return;
       await sleep(2200);
       if (t !== T.tok) return;
-      cur = (cur + 1) % CH.length;
+      cur = ORDER[(ORDER.indexOf(cur) + 1) % ORDER.length];
     }
   }
   function engage() { if (!engagedFlag) { engagedFlag = true; stopTour(); } }
@@ -1095,8 +1314,10 @@
   });
   q('.ask-chips').addEventListener('click', (e) => {
     const b = e.target.closest('button');
-    if (b) { askIn.value = b.textContent; submit(b.textContent); }
+    if (b) askRun(b.textContent);
   });
+  askStatus.addEventListener('click', (e) => { if (e.target.closest('.ask-yes')) submit(''); });
+  askIn.addEventListener('input', () => { listening(false); if (pending) { pending = null; setStatus(''); } });
 
   // Two-finger swipe, or ⌥/⇧ + wheel with a mouse. Plain vertical scrolling stays with the page.
   let wheel = null, wheelT = 0;
@@ -1128,13 +1349,14 @@
     if (e.target.closest && e.target.closest('button') && (e.key === 'Enter' || e.key === ' ')) return;
     const c = e.code;
     let keys = null, done = true;
-    if (e.altKey && e.ctrlKey && !e.metaKey && c === 'KeyK') { keys = ['⌃', '⌥', 'K']; toast('⌃⌥K opens Kolom’s move palette: before, after, above, below, or another display.', null, null, false, 3600); }
+    if (e.altKey && e.ctrlKey && !e.metaKey && c === 'Space') { keys = ['⌃', '⌥', 'Space']; if (S.ask) closeAsk(); else openAsk(true); }
+    else if (e.altKey && e.ctrlKey && !e.metaKey && c === 'KeyZ') { keys = ['⌃', '⌥', 'Z']; if (S.last) undoMove(); else undoGrid(); }
+    else if (e.altKey && e.ctrlKey && !e.metaKey && c === 'KeyK') { keys = ['⌃', '⌥', 'K']; toast('⌃⌥K opens Kolom’s move palette: before, after, above, below, or another display.', null, null, false, 3600); }
     else if (e.altKey && !e.ctrlKey && !e.metaKey) {
       if (c === 'ArrowLeft') { keys = ['⌥', '←']; stepCol(-1); mark('focus'); }
       else if (c === 'ArrowRight') { keys = ['⌥', '→']; stepCol(1); mark('focus'); }
       else if (/^Digit[1-9]$/.test(c)) { const n = +c.slice(5), id = order()[n - 1]; keys = ['⌥', String(n)]; if (id) { focusWin(id); mark('focus'); } }
       else if (c === 'KeyD') { keys = ['⌥', 'D']; desktop(); }
-      else if (c === 'KeyK') { keys = ['⌥', 'K']; if (S.ask) closeAsk(); else openAsk(true); }
       else done = false;
     } else if (!e.ctrlKey && !e.metaKey && (e.key === 'ArrowLeft' || e.key === 'ArrowRight')) { stepCol(e.key === 'ArrowLeft' ? -1 : 1); mark('focus'); }
     else if (e.key === 'Escape') { closeAll(); if (S.perf) setPerf(false); }

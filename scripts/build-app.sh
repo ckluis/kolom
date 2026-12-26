@@ -66,7 +66,12 @@ $COMMIT_KEY
 <key>LSMinimumSystemVersion</key><string>13.0</string>
 <key>LSUIElement</key><true/>
 <key>NSHighResolutionCapable</key><true/>
+<key>CFBundleURLTypes</key><array><dict>
+<key>CFBundleURLName</key><string>io.github.ckluis.kolom</string>
+<key>CFBundleURLSchemes</key><array><string>kolom</string></array>
+</dict></array>
 <key>NSAppleEventsUsageDescription</key><string>Kolom creates separate Terminal windows for the terminal grids you request. It does not send shell command text.</string>
+<key>NSMicrophoneUsageDescription</key><string>Kolom listens while the Ask Kolom bar is open, so you can say what you want instead of typing it. Speech is turned into text on this Mac; no audio is kept or sent.</string>
 </dict></plist>
 PLIST
 swift "$PROJECT_DIR/scripts/make-icon.swift" "$PROJECT_DIR/build/Kolom.iconset"

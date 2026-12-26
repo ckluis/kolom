@@ -76,10 +76,12 @@ extension AppDelegate {
             return
         }
         hotkeys.register(store.shortcuts)
-        if store.unavailable != hotkeys.failures { store.unavailable = hotkeys.failures }
-        if !hotkeys.failures.isEmpty {
-            let names = ShortcutCommand.allCases.filter(hotkeys.failures.contains).map(store.text)
-            model.status = "Another app uses \(names.joined(separator: ", ")). Choose other keys in the guide, under Moves."
+        var taken = hotkeys.failures
+        for binding in store.shortcuts.bindings where ShortcutStore.switchesLanguage(binding.combo) { taken.insert(binding.command) }
+        if store.unavailable != taken { store.unavailable = taken }
+        if !taken.isEmpty {
+            let names = ShortcutCommand.allCases.filter(taken.contains).map(store.text)
+            model.status = "Another app or macOS uses \(names.joined(separator: ", ")). Choose other keys in the guide, under Moves."
         }
     }
     /// The rails, their command shelves and the resize handles, for the strips as they are.
@@ -134,20 +136,22 @@ extension AppDelegate {
     func syncFrozenCards(raise: Bool) {
         var needed = Set<String>()
         let top = NSScreen.screens.first?.frame.maxY ?? 0
-        if !model.frozenApps.isEmpty {
+        if !model.frozenApps.isEmpty || !model.stuckWindows.isEmpty {
             for d in model.displays {
                 let area = model.viewport(d)
                 for (id, rect) in model.workspaces[d.id]?.frames(in: area) ?? [:] {
-                    guard let window = model.windows[id], model.frozenApps.contains(window.pid),
+                    guard let window = model.windows[id], model.frozenApps.contains(window.pid) || model.stuckWindows.contains(id),
                         let frame = frozenCardFrame(rect, viewport: area)
                     else { continue }
                     needed.insert(id)
+                    let trouble: FrozenCard.Trouble = model.frozenApps.contains(window.pid) ? .silent : .misdrawn
                     let panel = frozenPanels[id] ?? makePanel()
-                    if frozenPanels[id] == nil {
+                    // The same place can go from one to the other: a resumed app's window can be stuck.
+                    if (panel.contentView as? NSHostingView<FrozenCard>)?.rootView.trouble != trouble {
                         let pid = window.pid
                         panel.contentView = NSHostingView(
-                            rootView: FrozenCard(name: window.appName, icon: window.icon) { [weak model] in
-                                model?.wake(pid)
+                            rootView: FrozenCard(name: window.appName, icon: window.icon, trouble: trouble) { [weak model] in
+                                if trouble == .silent { model?.wake(pid) } else { model?.reopen(pid) }
                             })
                     }
                     place(panel, NSRect(x: frame.minX, y: top - frame.maxY, width: frame.width, height: frame.height))

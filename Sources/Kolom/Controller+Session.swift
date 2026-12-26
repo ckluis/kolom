@@ -41,6 +41,9 @@ extension KolomController {
         originals = [:]
         geometryFeedback = GeometryFeedback()
         quietGate = QuietGate()
+        alertWatch.reset()
+        drawnWatch.reset()
+        stuckWindows = []
         workspaces =
             (try? Data(contentsOf: stateURL)).flatMap { try? JSONDecoder().decode([String: Workspace].self, from: $0) }
             ?? [:]
@@ -118,6 +121,8 @@ extension KolomController {
         // A drag interrupted by the pause never delivers its mouse-up.
         interacting = false
         flushLayout()
+        history.reset()
+        dragStart = nil
         enabled = false
         pendingRefresh?.cancel()
         bridge.stopObserving()
@@ -145,6 +150,12 @@ extension KolomController {
         }
     }
     func restoreSession(completion: (() -> Void)? = nil) {
+        // A smoke run may stand beside a working Kolom, whose parked windows would look
+        // lost to it. It never moved any window itself.
+        guard !SmokeMode.active else {
+            completion?()
+            return
+        }
         guard !restoring else {
             completion?()
             return

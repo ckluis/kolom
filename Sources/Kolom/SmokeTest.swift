@@ -34,9 +34,12 @@ final class SmokeTest {
     private var steps: [Step] = []
     private var results: [[String: Any]] = []
     private var handlePanel: NSPanel?
+    private var smokeApps: [Process] = []
+    private var smokeOpened = Date.distantPast
     /// Processor time the strip's own panels took per frame of a scroll.
     private var frameCost: Double?
     private var tree: URL { output.appendingPathComponent("tree", isDirectory: true) }
+    private var reading: MacReading?
     /// Each display's desktop picture when the run began; a smoke run must leave them be.
     private var desktops: [String: String] = [:]
 
@@ -152,6 +155,57 @@ final class SmokeTest {
                     return rendered
                 }),
             Step(
+                name: "ask bar opens without the microphone and closes", timeout: 10, action: { self.delegate.showAsk() },
+                done: { self.delegate.askPanel?.isVisible == true },
+                check: {
+                    // A smoke run never listens and never asks for the microphone.
+                    guard self.delegate.askModel?.voice.active == false else { return "it is listening" }
+                    let rendered = self.render(self.delegate.askPanel, "ask")
+                    self.delegate.askModel?.dismiss()
+                    return self.delegate.askPanel == nil ? rendered : "it stayed open"
+                }),
+            Step(
+                name: "alerts stay in front of the windows Kolom focuses", timeout: 10,
+                action: {
+                    guard self.model.bridge.trusted else { return }
+                    self.open("both") { pid in
+                        guard let window = self.smokeWindows(pid).first(where: { !self.model.bridge.isAlert($0) }) else { return }
+                        let icon = NSImage(size: NSSize(width: 32, height: 32))
+                        self.model.bridge.focus(NativeWindow(
+                            id: "smoke", pid: pid, element: window, title: "", appName: "Smoke", bundleID: "", icon: icon,
+                            frame: .zero, minimized: false))
+                    }
+                },
+                done: { !self.model.bridge.trusted || self.settled(1.5) }, check: { self.checkAlert(minimum: 2) }),
+            Step(
+                name: "an alert that opens behind another app comes forward", timeout: 15,
+                action: {
+                    guard self.model.bridge.trusted else { return }
+                    self.open("cover") { _ in
+                        self.model.bringAlertsForward()
+                        self.open("alert") { _ in
+                            print("smoke: before: \(self.smokeOrder())")
+                            self.model.bringAlertsForward()
+                        }
+                    }
+                },
+                done: { !self.model.bridge.trusted || (self.smokeApps.count == 2 && self.settled(3)) },
+                check: { self.checkAlert(minimum: 2) }),
+            Step(
+                name: "asking why the Mac is slow measures its apps", timeout: 20,
+                action: { MacCheckup.read(stopped: []) { self.reading = $0 } }, done: { self.reading != nil },
+                check: {
+                    guard let reading = self.reading, reading.memory > 0, reading.apps.contains(where: { $0.memory > 1e7 }) else {
+                        return "no measurements"
+                    }
+                    guard reading.apps.contains(where: { $0.processor > 0 }) else { return "no processor use in any app" }
+                    let (text, quit) = macAnswer(.memory, reading)
+                    if let quit, !AppDelegate.quittableApps().contains(where: { $0.localizedName == quit }) { return "offers \(quit), which is no open app" }
+                    // Counts only: app names stay out of the log.
+                    print("smoke: measured \(reading.apps.count) apps, answer of \(text.count) characters, offer: \(quit != nil)")
+                    return nil
+                }),
+            Step(
                 name: "shortcuts are recorded, refused and switched off", timeout: 5, action: {}, done: { true },
                 check: { self.checkShortcuts() }),
             Step(
@@ -196,6 +250,38 @@ final class SmokeTest {
         ]
     }
 
+    /// Starts windows of another app and waits until they are up.
+    private func open(_ kind: String, then: @escaping (pid_t) -> Void) {
+        let process = Process()
+        process.executableURL = Bundle.main.executableURL
+        process.arguments = ["--smoke-windows", kind]
+        guard (try? process.run()) != nil else { return }
+        smokeApps.append(process)
+        smokeOpened = Date()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.2) { then(process.processIdentifier) }
+    }
+    private func settled(_ time: TimeInterval) -> Bool { Date().timeIntervalSince(smokeOpened) > time }
+    private func smokeWindows(_ pid: pid_t) -> [AXUIElement] {
+        model.bridge.value(AXUIElementCreateApplication(pid), kAXWindowsAttribute) as? [AXUIElement] ?? []
+    }
+    /// Titles are private to each app without screen recording: the alert is the small one.
+    private func smokeOrder() -> [String] {
+        let pids = Set(smokeApps.map(\.processIdentifier))
+        return model.bridge.desktopSignature().windows.filter { pids.contains($0.pid) }
+            .map { $0.frame.width < 500 ? "alert" : "window" }
+    }
+    private func checkAlert(minimum: Int) -> String? {
+        guard model.bridge.trusted else {
+            print("smoke: SKIPPED alerts, no window access")
+            return nil
+        }
+        let order = smokeOrder()
+        smokeApps.forEach { $0.terminate() }
+        smokeApps = []
+        guard order.count >= minimum else { return "only \(order) opened" }
+        return order.first == "alert" ? nil : "front to back: \(order)"
+    }
+
     /// Presses keys at the guide's recorder. Nothing is saved, and no key reaches another app.
     private func checkShortcuts() -> String? {
         let store = ShortcutStore.shared
@@ -213,7 +299,7 @@ final class SmokeTest {
         }
         store.record(.ask, in: nil)
         press(2, "d", [.option])
-        guard store.recording == .ask, store.problem?.command == .ask, store.text(.ask) == "⌥K" else {
+        guard store.recording == .ask, store.problem?.command == .ask, store.text(.ask) == "⌃⌥Space" else {
             return "a key in use was not refused"
         }
         press(49, " ", [.control, .option, .shift])
@@ -345,7 +431,7 @@ final class SmokeTest {
         }), let handle = delegate.resizePanels["width-" + column.id.uuidString]?.contentView as? ResizeHandle
         else { return "no handle to try" }
         guard handle.value?() == column.width else { return "the handle reports another width" }
-        return checkFrozenCards() ?? checkGaps()
+        return checkFrozenCards() ?? checkGaps() ?? checkAsk() ?? checkSetups()
     }
     /// An app that stops answering has a card in each of its places in view, and none after.
     private func checkFrozenCards() -> String? {
@@ -364,6 +450,139 @@ final class SmokeTest {
         guard places > 0, shown == places else { return "\(shown) cards for \(places) frozen windows in view" }
         guard delegate.frozenPanels.isEmpty else { return "a card stayed after the app answered" }
         return failed
+    }
+    /// What Ask Kolom does with the made-up strip: finds windows by app and moves them.
+    private func checkAsk() -> String? {
+        guard let d = model.displays.first, let ids = model.workspaces[d.id]?.columns.compactMap({ $0.tiles.first?.id }), ids.count == 6
+        else { return "ask: no strip" }
+        for (id, name) in zip(ids, ["Safari", "Notes", "Slack", "Mail", "Visual Studio Code", "cmux"]) {
+            guard let w = model.windows[id] else { continue }
+            model.windows[id] = NativeWindow(
+                id: id, pid: w.pid, element: w.element, title: w.title, appName: name, bundleID: w.bundleID, icon: w.icon,
+                frame: w.frame, minimized: false)
+        }
+        func order() -> [String] { model.workspaces[d.id]?.columns.compactMap { model.windows[$0.tiles[0].id]?.appName } ?? [] }
+        func ask(_ text: String) -> String {
+            guard case .reorder(let app, let place) = writtenRequest(text) else { return "not understood" }
+            var said = "no answer"
+            delegate.findWindow(app, or: ids[0], waiting: false) { id, problem in
+                guard let id else { said = problem; return }
+                self.delegate.reorder(id, place, waiting: false) { said = "\($0) \($1)" }
+            }
+            return said
+        }
+        for (text, answer, expected) in [
+            ("put Mail before Notes", "true Put Mail before Notes", ["Safari", "Mail", "Notes", "Slack", "Visual Studio Code", "cmux"]),
+            ("move VS Code to the front", "true Moved Visual Studio Code to the front", ["Visual Studio Code", "Safari", "Mail", "Notes", "Slack", "cmux"]),
+            ("move this right", "true Moved Safari right", ["Visual Studio Code", "Mail", "Safari", "Notes", "Slack", "cmux"]),
+            ("swap Mail and Commux", "true Swapped Mail and cmux", ["Visual Studio Code", "cmux", "Safari", "Notes", "Slack", "Mail"]),
+            ("stack Notes under Safari", "true Put Notes below Safari", ["Visual Studio Code", "cmux", "Safari", "Slack", "Mail"]),
+            ("move Mail to the end", "true Mail is already there", ["Visual Studio Code", "cmux", "Safari", "Slack", "Mail"]),
+            ("put Photoshop first", "No Photoshop window is in Kolom's columns right now.", ["Visual Studio Code", "cmux", "Safari", "Slack", "Mail"]),
+        ] {
+            let said = ask(text)
+            guard said == answer, order() == expected else { return "ask “\(text)”: \(said) · \(order())" }
+        }
+        return checkPlans(ids, order)
+    }
+    /// What the model's plans do: groups, tidying and follow-ups, each undone in one go.
+    private func checkPlans(_ ids: [String], _ order: () -> [String]) -> String? {
+        let screens = model.displays.map(\.id)
+        let desk = delegate.askDesk(screens: screens, names: screens, pointer: 1, source: ids[0])
+        guard ids.allSatisfy({ id in desk.windows.contains { $0.id == id } }), Set(desk.labels).count == desk.windows.count else {
+            return "plans: the desk does not list every window once"
+        }
+        for (action, words) in [
+            (AskAction.gather([ids[4], ids[0], ids[3]], stacked: false), "side by side"), (.gather([ids[0], ids[3]], stacked: true), "Stacked"),
+            (.sizes([ids[0], ids[2]], .share(.third)), "Resized"), (.place([ids[2], ids[3]], first: true), "front"), (.tidy(display: nil), "Tidied"),
+        ] {
+            let before = model.workspaces
+            var said = "no answer"
+            delegate.performPlan(action, screens: screens) { said = "\($0) \($1)" }
+            guard said.hasPrefix("true "), said.contains(words) else { return "plans: \(said)" }
+            guard Set(model.workspaces.values.flatMap(\.windowIDs)) == Set(before.values.flatMap(\.windowIDs)) else { return "plans: windows were lost" }
+            if before.allSatisfy({ model.workspaces[$0.key]?.sameLayout(as: $0.value) == true }) { return "plans: nothing changed (\(said))" }
+            guard case .done = model.undoLayout(), before.allSatisfy({ model.workspaces[$0.key]?.sameLayout(as: $0.value) == true }) else {
+                return "plans: undo did not bring back what was there before \(said)"
+            }
+        }
+        return nil
+    }
+    /// Undo, saved setups and titles, on the same made-up strips.
+    private func checkSetups() -> String? {
+        guard let d = model.displays.first, let start = model.workspaces[d.id] else { return "setups: no strip" }
+        defer { model.history.reset() }
+        func same(_ other: Workspace) -> Bool { model.workspaces[d.id]?.sameLayout(as: other) == true }
+        func undo(redo: Bool = false) -> String? {
+            if case .done = model.undoLayout(redo: redo) { return nil }
+            return "undo was refused"
+        }
+        // Everything done to the strip so far, one by one, back to the beginning.
+        let ids = start.columns.map { $0.tiles[0].id }
+        model.history.reset()
+        var steps: [Workspace] = [start]
+        func did(_ work: () -> Void) {
+            work()
+            // Some of these have nothing to do in this strip; those are no step to undo.
+            if let now = model.workspaces[d.id], !now.sameLayout(as: steps.last!) { steps.append(now) }
+        }
+        did { model.carry(ids[0], .right) }
+        did { model.resizeColumn(ids[1], .share(.half)) }
+        did { model.move(ids[3], to: ids[0], placement: .below) }
+        did { model.unstack(ids[3]) }
+        did {
+            model.beginResize()
+            for width in [500.0, 520, 543] { model.width(ids[3], width, reveal: false) }
+            model.endResize()
+        }
+        guard steps.count >= 5 else { return "only \(steps.count - 1) changes were made" }
+        for step in steps.dropLast().reversed() {
+            if let problem = undo() { return problem }
+            guard same(step) else { return "undo did not lead one step back" }
+        }
+        guard case .refused = model.undoLayout() else { return "undo went past the beginning" }
+        for step in steps.dropFirst() {
+            if let problem = undo(redo: true) { return "again: \(problem)" }
+            guard same(step) else { return "redo did not lead one step on" }
+        }
+
+        var said = ""
+        func note(_ ok: Bool, _ message: String) { said = "\(ok) \(message)" }
+        let count = model.displays.reduce(0) { $0 + (model.workspaces[$1.id]?.windowIDs.count ?? 0) }
+        delegate.saveSetup("Smoke", done: note)
+        guard said.hasPrefix("true Saved “Smoke”: \(count) windows") else { return said }
+        let saved = model.workspaces
+        model.carry(ids[4], .left)
+        model.resizeColumn(ids[0], .share(.third))
+        if model.displays.count > 1 { model.transfer(ids[1], to: model.displays[1].id) }
+        delegate.showSetup("Smoke", done: note)
+        guard said == "true Set up “Smoke”" else { return said }
+        guard saved.allSatisfy({ model.workspaces[$0.key]?.sameLayout(as: $0.value) == true }) else { return "the setup is not as it was saved" }
+        if let problem = undo() { return "after a setup: \(problem)" }
+        guard !same(saved[d.id]!) else { return "undo left the setup" }
+        guard case .run(.save("Smoke", true)) = delegate.prepareAsk(.save(name: "smoke")) else { return "a second Smoke would not ask" }
+        guard case .run(.setUp("Smoke")) = delegate.prepareAsk(.setUp(name: "smoke")) else { return "smoke is not Smoke" }
+        guard case .explain = delegate.prepareAsk(.setUp(name: "Gaming")) else { return "an unknown setup was not explained" }
+        let mode = (try? FileManager.default.attributesOfItem(atPath: model.storage.appendingPathComponent("setups.json").path))?[.posixPermissions] as? Int
+        guard mode == 0o600 else { return "setups.json is readable by others" }
+        guard SetupStore(storage: model.storage, indexed: false).names == ["Smoke"] else { return "the setup was not kept" }
+        guard delegate.setups.delete("Smoke"), delegate.setups.names.isEmpty else { return "the setup was not deleted" }
+
+        // Titles: found, ambiguous, and named before closing.
+        model.windows[ids[0]]?.title = "Budget 2026"
+        model.windows[ids[1]]?.title = "Budget airlines"
+        func find(_ words: String, only: Bool = false) -> String {
+            var answer = "no answer"
+            delegate.findWindow(words, or: nil, waiting: false, only: only) { id, problem in answer = id ?? problem }
+            return answer
+        }
+        guard find("budget 2026") == ids[0] else { return "title: \(find("budget 2026"))" }
+        guard find("budget").contains("2 windows fit") else { return "two titles: \(find("budget"))" }
+        guard find("budget 2026", only: true).hasPrefix("No ") else { return "closing went by title without asking" }
+        guard case .run(.closeTitled(ids[0], "Budget 2026")) = delegate.prepareAsk(.closeWindow(app: "budget 2026")) else {
+            return "closing by title does not name the window"
+        }
+        return nil
     }
     private static func processorTime() -> Double {
         var usage = rusage()

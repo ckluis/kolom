@@ -37,6 +37,9 @@ final class WatchdogDelegate: NSObject, NSApplicationDelegate {
     }
 }
 let app = NSApplication.shared
+if let flag = CommandLine.arguments.firstIndex(of: "--smoke-windows"), CommandLine.arguments.indices.contains(flag + 1) {
+    SmokeWindows.run(CommandLine.arguments[flag + 1])
+}
 if !CommandLine.arguments.contains("--recovery-watchdog") && !SmokeMode.active { RenameMigration.run() }
 let kolomStorage = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
     .appendingPathComponent("Kolom")

@@ -33,9 +33,12 @@ extension KolomController {
         animation?.invalidate()
         animation = nil
         interacting = true
+        dragStart = workspaces
     }
     func endResize() {
         interacting = false
+        if let before = dragStart { noteChange("resizing", from: before) }
+        dragStart = nil
         objectWillChange.send()
         scrollingUntil = Date().addingTimeInterval(0.5)
         layoutChanged?()
@@ -116,6 +119,9 @@ extension KolomController {
         focus(ids[index])
     }
     func move(_ source: String, to target: String, placement requested: Placement) {
+        undoable("moving \(appName(source))") { place(source, to: target, placement: requested) }
+    }
+    private func place(_ source: String, to target: String, placement requested: Placement) {
         guard !agentBusy else { return }
         guard let origin = displayForWindow(source), let destination = displayForWindow(target) else { return }
         // Dropped onto a full column: place it beside that column instead of refusing,
@@ -151,6 +157,9 @@ extension KolomController {
         focus(source)
     }
     func transfer(_ id: String, to displayID: String, applyNow: Bool = true) {
+        undoable("moving \(appName(id))") { send(id, to: displayID, applyNow: applyNow) }
+    }
+    private func send(_ id: String, to displayID: String, applyNow: Bool) {
         guard !id.hasPrefix("desktop:"), let origin = displayForWindow(id), origin.id != displayID,
             displays.contains(where: { $0.id == displayID }), let before = workspaces[origin.id],
             let tile = workspaces[origin.id]?.remove(id)
@@ -169,12 +178,12 @@ extension KolomController {
     }
     func unstack(_ id: String) {
         guard let d = displayForWindow(id) else { return }
-        workspaces[d.id]?.extract(id)
+        undoable("unstacking \(appName(id))") { workspaces[d.id]?.extract(id) }
         focus(id)
     }
     func width(_ id: String, _ value: Double, reveal: Bool = true) {
         guard let d = displayForWindow(id) else { return }
-        workspaces[d.id]?.setWidth(id, value)
+        undoable("resizing \(appName(id))", continuous: true) { workspaces[d.id]?.setWidth(id, value) }
         if reveal { workspaces[d.id]?.reveal(id, viewportWidth: viewport(d).width) }
         apply()
         saveLayout()
@@ -184,7 +193,8 @@ extension KolomController {
     @discardableResult func resizeColumn(_ id: String, _ resize: ColumnResize) -> Bool {
         guard !agentBusy, demo || acting, let d = displayForWindow(id) else { return false }
         let area = viewport(d).width
-        guard workspaces[d.id]?.resizeColumn(id, resize, viewportWidth: area) == true else { return false }
+        guard undoable("resizing \(appName(id))", { workspaces[d.id]?.resizeColumn(id, resize, viewportWidth: area) }) == true
+        else { return false }
         animation?.invalidate()
         animation = nil
         workspaces[d.id]?.reveal(id, viewportWidth: area)
@@ -195,13 +205,15 @@ extension KolomController {
     /// One step along the strip, or into, within and out of a stack.
     func carry(_ id: String, _ direction: CarryDirection) {
         guard !agentBusy, demo || acting, let d = displayForWindow(id),
-            workspaces[d.id]?.carry(id, direction) == true
+            undoable("moving \(appName(id))", { workspaces[d.id]?.carry(id, direction) }) == true
         else { return }
         focus(id)
     }
     func height(_ id: String, _ value: Double) {
         guard let d = displayForWindow(id) else { return }
-        workspaces[d.id]?.setHeight(id, height: value, availableHeight: viewport(d).height)
+        undoable("resizing \(appName(id))", continuous: true) {
+            workspaces[d.id]?.setHeight(id, height: value, availableHeight: viewport(d).height)
+        }
         apply()
         saveLayout()
     }

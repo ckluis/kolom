@@ -66,6 +66,7 @@ extension AppDelegate {
         for (title, command, selector) in [
             ("Previous Column", ShortcutCommand.previousColumn, #selector(previousColumn)),
             ("Next Column", .nextColumn, #selector(nextColumn)), ("Show Desktop", .desktop, #selector(showDesktop)),
+            ("Undo Layout Change", .undo, #selector(undoLayoutChange)),
             ("Toggle Kolom Commands", .commands, #selector(toggleCommands)), ("Ask Kolom…", .ask, #selector(openAsk)),
         ] {
             _ = windowItem(title, selector, store.shortcuts.combo(command))
@@ -208,6 +209,10 @@ extension AppDelegate {
             item("Record scrolling isolation test (5 seconds)", #selector(recordScrollingTest))
             menu.addItem(.separator())
             item("Ask Kolom…" + ShortcutStore.shared.suffix(.ask), #selector(openAsk))
+            let setupItem = item("Setups", nil)
+            setupItem.submenu = setupsMenu()
+            setupItem.isEnabled = true
+            item("Undo layout change" + ShortcutStore.shared.suffix(.undo), #selector(undoLayoutChange), enabled: !model.history.isEmpty)
             item("Scroll to Desktop" + ShortcutStore.shared.suffix(.desktop), #selector(showDesktop))
             item("Arrange focused window…", #selector(moveWindow), enabled: model.commandWindow != nil)
             item("Toggle Kolom commands" + ShortcutStore.shared.suffix(.commands), #selector(toggleCommands))

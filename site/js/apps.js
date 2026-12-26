@@ -113,14 +113,16 @@
 
   function browser(win) {
     const v = win.variant || 'docs';
-    const url = { docs: 'ckluis.github.io/kolom', issues: 'github.com/ckluis/kolom/issues', local: 'localhost:3000', article: 'field-notes.blog/strips', shop: 'store.example/desk-lamp' }[v];
-    const tabs = { docs: ['Columns · Kolom docs', 'Display staircase'], issues: ['Issues · kolom', 'Pull requests'], local: ['localhost:3000', 'Design tokens'], article: ['On scrolling desktops', 'Reading list'], shop: ['Desk lamp, brass', 'Cart (2)'] }[v];
+    const url = { docs: 'ckluis.github.io/kolom', issues: 'github.com/ckluis/kolom/issues', local: 'localhost:3000', article: 'field-notes.blog/strips', shop: 'store.example/desk-lamp', github: 'github.com', blank: '' }[v];
+    const tabs = { docs: ['Columns · Kolom docs', 'Display staircase'], issues: ['Issues · kolom', 'Pull requests'], local: ['localhost:3000', 'Design tokens'], article: ['On scrolling desktops', 'Reading list'], shop: ['Desk lamp, brass', 'Cart (2)'], github: ['Columns · Kolom docs', 'GitHub'], blank: ['Columns · Kolom docs', 'New tab'] }[v];
     let page = '';
     if (v === 'docs') {
       page = `<div class="b-docs"><aside><b>Getting started</b><i>Install</i><i class="on">Columns &amp; stacks</i><i>Displays</i><i>Keyboard</i><i>Agents</i><b>Reference</b><i>kolomctl</i><i>MCP tools</i></aside><article><small>Guide</small><h3>Columns &amp; stacks</h3><p>Every window gets a column. Up to three windows can share one, and they share its width.</p><div class="b-fig"><span></span><span></span><span class="tall"></span><span></span></div><p>Drag a column edge to resize it. Drag the divider between stacked windows to change their heights.</p><p class="dim">Next: Displays →</p></article></div>`;
-    } else if (v === 'issues') {
+    } else if (v === 'issues' || v === 'github') {
       const rows = [['Scroll feel at the seam between two displays', 'staircase', 'g'], ['Remember widths after reconnect', 'displays', 'b'], ['Rail: show stacked icons for grids', 'rail', 'y'], ['Palette: fuzzy match app titles', 'palette', 'b'], ['Dashboard: sort children by memory', 'performance', 'g'], ['Agent: report partial grid failures', 'agents', 'y']];
       page = `<div class="b-issues"><div class="b-ih"><b>Issues</b><span>38 open</span><span class="dim">212 closed</span><em>New issue</em></div>${rows.map((r, i) => `<div class="b-ir"><i class="${i % 3 === 1 ? 'done' : ''}"></i><div><b>${esc(r[0])}</b><small>#${412 - i * 7} opened ${i + 1} days ago</small></div><u class="tag-${r[2]}">${r[1]}</u></div>`).join('')}</div>`;
+    } else if (v === 'blank') {
+      page = '';
     } else if (v === 'local') {
       page = `<div class="b-local"><nav><b>Northwind</b><span>Overview</span><span>Orders</span><span>Customers</span><em>Upgrade</em></nav><div class="b-kpis"><div><small>Revenue</small><b>$84.2k</b><u>+12.4%</u></div><div><small>Orders</small><b>1,284</b><u>+3.1%</u></div><div><small>Refunds</small><b>0.8%</b><u class="dn">−0.2%</u></div></div><div class="b-chart"><svg viewBox="0 0 300 90" preserveAspectRatio="none"><path d="M0 70 C30 60 45 66 70 50 S120 30 150 38 S210 18 240 22 S280 8 300 10 L300 90 L0 90Z" fill="#3b82f6" fill-opacity=".14"/><path d="M0 70 C30 60 45 66 70 50 S120 30 150 38 S210 18 240 22 S280 8 300 10" fill="none" stroke="#3b82f6" stroke-width="2.4"/></svg></div><div class="b-rows"><span></span><span></span><span></span></div></div>`;
     } else if (v === 'article') {
@@ -128,7 +130,7 @@
     } else {
       page = `<div class="b-article"><small>LIGHTING</small><h3>Brass desk lamp</h3><div class="b-hero lamp"></div><p>Warm 2700K, dimmable. Ships in 2 days.</p></div>`;
     }
-    return `<div class="app app-browser"><div class="b-bar"><div class="b-tabs">${tabs.map((t, i) => `<span class="${i === 0 ? 'on' : ''}">${esc(t)}</span>`).join('')}</div><div class="b-url"><i></i>${esc(url)}</div></div><div class="b-page">${page}</div></div>`;
+    return `<div class="app app-browser"><div class="b-bar"><div class="b-tabs">${tabs.map((t, i) => `<span class="${i === (v === 'github' || v === 'blank' ? 1 : 0) ? 'on' : ''}">${esc(t)}</span>`).join('')}</div><div class="b-url"><i></i>${esc(url)}</div></div><div class="b-page">${page}</div></div>`;
   }
 
   function code(win) {

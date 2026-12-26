@@ -10,6 +10,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         return KolomController(storage: SmokeMode.storage)
     }()
     var smokeTest: SmokeTest?
+    lazy var setups = SetupStore(storage: model.storage, indexed: !SmokeMode.active)
     let appearance = DesktopAppearance()
     var themeObserver: AnyCancellable?
     var permissionObserver: AnyCancellable?
@@ -26,6 +27,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
     var palette: NSPanel?
     var askPanel: NSPanel?
     var askModel: AskModel?
+    /// The last request in the bar and its windows, for "now make it bigger".
+    var askEarlier: (AskDesk.Earlier, Date)?
     var statusItem: NSStatusItem!
     var railPanels: [String: RailPanel] = [:]
     var commandPanels: [String: NSPanel] = [:]
@@ -95,6 +98,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             case .carryRight: inUse { self.model.carry($0, .right) }
             case .carryUp: inUse { self.model.carry($0, .up) }
             case .carryDown: inUse { self.model.carry($0, .down) }
+            case .undo: self.undoLayoutChange()
             case .focusWindow: if let number { self.model.focusOrdinal(number - 1) }
             }
         }
@@ -140,6 +144,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             smokeTest?.start()
             return
         }
+        _ = setups  // Spotlight lists them from the start.
         // First launch opens the guide, which walks through access itself.
         let firstLaunch = !UserDefaults.standard.bool(forKey: "guideShown")
         if firstLaunch {
@@ -208,6 +213,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             return false
         }
         return true
+    }
+    /// The microphone is only open while the bar has the keyboard.
+    func windowDidResignKey(_ notification: Notification) {
+        guard let window = notification.object as? NSWindow, window === askPanel else { return }
+        if askModel?.voice.state == .listening { askModel?.voice.stop() }
     }
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
         agentWasEnabled = agent?.enabled == true

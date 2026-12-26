@@ -42,7 +42,7 @@ Read https://github.com/ckluis/kolom/blob/main/INSTALL-WITH-AN-AGENT.md and foll
    | ⌥D | scroll to the desktop |
    | ⌃⌥K | move the focused window |
    | ⌥M | Kolom commands |
-   | ⌥K | Ask Kolom in plain words (macOS 26 with Apple Intelligence) |
+   | ⌃⌥Space | Ask Kolom in plain words (macOS 26 with Apple Intelligence) |
 
    Two-finger horizontal swipes scroll the strip. The **?** button in each display's rail opens Kolom's built-in guide. The menu bar icon has **Pause and Restore** and **Quit**; both put every window back.
 

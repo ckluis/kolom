@@ -85,19 +85,24 @@
 
     // It moves by itself for one trip along the strip, or until someone takes over.
     let visible = true, timer = 0;
-    const stop = () => clearInterval(timer);
+    const ask = $('.hv-ask', hv), said = $('span', ask);
+    const stop = () => { clearInterval(timer); timer = 0; ask.classList.add('off'); };
     new IntersectionObserver((es) => { visible = es[es.length - 1].isIntersecting; }).observe(hv);
     const buttons = $$('[data-step]');
     buttons.forEach((b) => b.addEventListener('click', () => { stop(); go((focus + +b.dataset.step + cols.length) % cols.length); }));
     rail.addEventListener('click', (e) => { const i = e.target.closest('i'); if (i) { stop(); go(+i.dataset.col); } });
+    // Each request is spoken word by word in the bar; then the strip goes there.
+    const tour = [[4, 'show my music'], [8, 'go to my mail'], [3, 'find the launch checklist'], [0, 'back to my code']];
     if (!RM.matches) {
+      let beat = 0;
       timer = setInterval(() => {
         if (!visible || document.hidden) return;
-        if (focus + 1 >= cols.length) { stop(); go(0); return; }
-        const b = buttons[1];
-        if (b) { b.classList.add('hit'); setTimeout(() => b.classList.remove('hit'), 260); }
-        go(focus + 1);
-      }, 2600);
+        const [ci, text] = tour[Math.floor(beat / 6)] || [], at = beat++ % 6, words = (text || '').split(' ');
+        if (!text) { stop(); return; }
+        if (at === 0) { ask.classList.remove('off'); said.textContent = words[0]; }
+        else if (at === 1) said.textContent = text;
+        else if (at === 3) { ask.classList.add('off'); go(ci); }
+      }, 560);
     }
   }
 

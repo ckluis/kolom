@@ -1,3 +1,30 @@
+## 0.2.41 — 2026-12-26
+
+- **Ask Kolom understands what you mean.** It now sees which windows are open, with their titles and kinds of app, so it can work with ordinary words:
+  - groups: "move all the text editors next to each other", "stack the terminals", "close the browser windows"
+  - subjects: "show me my spreadsheet", "find the thing I'm writing for my trip"
+  - descriptions: "stack the apps I talk to people in", "close whatever is to do with travel"
+  - loose wishes: "clean this up", "I only want to see my code"
+  - follow-ups, for three minutes: "now make them bigger", "put it on the other screen", "no, put it back"
+  - questions: "what do I have open?", "how many browser windows are there?"
+
+  When it works out for itself what to close or quit, it names it and asks first. It still runs on Apple's on-device model, and nothing leaves your Mac.
+- **Talk to Ask Kolom.** The bar (⌃⌥Space) listens as soon as it opens: say what you want, stop talking, and it runs. Typing closes the microphone, and so do 8 seconds of silence. Closing, quitting, pausing, undoing a grid and grids of more than 12 windows ask first when spoken: say yes or press Return. The microphone button switches listening off for good. Speech becomes text on your Mac with Apple's on-device model (macOS 26); macOS asks for the microphone the first time.
+- **Open apps by asking.** "Open Safari and Notes" opens both, or shows the windows they already have; "on screen 2" puts them there. Short names work: Chrome, VS Code, Zoom.
+- **Close, hide and rearrange by asking.** "Close Slack and Notes" quits them the normal way, so an app with unsaved work still asks; "close this window" closes one. "Put Slack before Safari", "stack Notes under Safari", "swap Mail and Notes", "move this to the front" and "arrange Slack, Safari, Notes" reorder the strip. "Move Slack to screen 1" and "make Safari half the screen" now work for a named app; they used to change the window in use.
+- **Several steps at once**: "open Notes, then put it first". Kolom understands every step before it runs the first.
+- **New windows and tabs by asking.** "Open a fresh Safari window", "new tab in Safari", "open three new tabs" or "⌘T in Safari" choose the app's own menu command. "New tab" without an app goes to the app in use, or to your browser if that app has no tabs. An app without such a command says so.
+- **Websites by asking.** "Open GitHub in a fresh Safari tab", "go to bbc.com" or "open GitHub and YouTube in new tabs". Kolom knows more than 50 sites by name; any other works by its address. It does not guess an address it does not know.
+- **Less of the windows beyond the right edge.** Windows that are scrolled out of sight left a strip 6 points wide at the edge of the screen, over the last column. It is 1 point now, the least macOS allows without bringing the window back.
+- **Undo for the layout.** ⌃⌥Z, "undo that" or the menu takes back the last move, resize, reorder or setup, up to 40 of them; "redo" does it again. A request with several steps is undone as one. Quitting, closing and hiding cannot be undone, and Kolom says so.
+- **Saved setups.** Arrange your windows and say "save this as Writing". "Set up Writing" opens the apps that are missing and puts every window back in order, at the same widths, on the same screens. Other windows stay open after them. Documents and tabs are not part of a setup. Replacing or deleting one asks first.
+- **Find a window by its title.** "Show the Kolom pull request" looks in window titles when no app has that name, and "move the budget window to screen 1" works too. If no title has the words, Apple's on-device model may pick the window that is about the same thing. For a browser this is the tab in front. Closing a window by its title names it and asks first.
+- **Ask why your Mac is slow.** "Why is my Mac slow?" or "which app uses the most memory?" measures for a second and answers. Kolom can offer to quit one app, never one with terminal sessions in it, and waits for your yes.
+- **Setups from Spotlight, Siri and Shortcuts.** Each setup is in Spotlight as "Set up Writing". For Siri, copy its link from the menu bar icon's menu, under **Setups**, into a shortcut's Open URLs action. `kolom://` links can only show a setup, undo, or fill in the bar.
+- **Ask Kolom opens with ⌃⌥Space**, not ⌥K, which was easy to mix up with the ⌘K of other apps. Choose another key in the guide, under **Moves**. If you switch keyboard languages with ⌃⌥Space, the guide says so there.
+- **Alerts no longer open behind your windows.** When an app opened a window together with an alert, Kolom brought the window forward and covered the alert. And macOS puts an alert of an app you are not using directly behind the front window, where full columns hid it completely. Kolom now keeps alerts above their app's windows, and brings one that opens out of sight to the front once, waiting while you type so that a key press does not answer it.
+- **A window macOS draws off screen no longer leaves an unexplained gap.** After macOS had paused an app in the background, its window could stay drawn past the edge of the screen while the app reported it in its place. Kolom now compares the two, nudges the window once, and if that does not help puts a card in its place that offers to quit and reopen the app.
+
 ## 0.2.39 — 2026-12-22
 
 - **A window on several desktops keeps a place on each.** One that shows on all desktops of a display joined the strip of the desktop you switched to, and came back at the end of its own at the standard width.

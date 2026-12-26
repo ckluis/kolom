@@ -288,6 +288,8 @@ final class AccessibilityBridge {
     /// The window's newest frame has not reached it: what it reports now is older.
     func isMoving(_ id: String) -> Bool { writer.isOpen(id) }
     func letGo(_ id: String) { writer.letGo(id) }
+    /// In order with the app's moves, away from the main thread.
+    func perform(app: pid_t, _ work: @escaping () -> Void) { writer.perform(app: app, work) }
     /// The window has not been given its last step yet.
     func isUnfinished(_ id: String) -> Bool { writer.isUnfinished(id) }
     private func noteWrite(_ id: String, _ frame: CGRect, _ failure: WindowWriter<AXUIElement>.Failure?) {
@@ -373,10 +375,13 @@ final class AccessibilityBridge {
             if isNewest() {
                 self.minimize(w, false)
                 if isNewest() {
+                    // Raising the window would cover an alert its app has open.
+                    let alerts = self.alerts(of: w.pid).filter { !CFEqual($0, w.element) }
                     NSRunningApplication(processIdentifier: w.pid)?.activate(options: [.activateIgnoringOtherApps])
                     AXUIElementPerformAction(w.element, kAXRaiseAction as CFString)
                     AXUIElementSetAttributeValue(
                         AXUIElementCreateApplication(w.pid), kAXFocusedWindowAttribute as CFString, w.element)
+                    for alert in alerts.reversed() { AXUIElementPerformAction(alert, kAXRaiseAction as CFString) }
                 }
             }
             DispatchQueue.main.async { if isNewest() { self.focusPending = false } }
@@ -410,6 +415,24 @@ final class AccessibilityBridge {
         }
         return AXUIElementPerformAction(unsafeBitCast(button, to: AXUIElement.self), kAXPressAction as CFString)
             == .success
+    }
+    /// Chooses the app's own menu command for a new window or tab. Returns whether it has one.
+    func openNew(_ piece: NewPiece, pid: pid_t) -> Bool {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 1)
+        func children(_ element: AXUIElement) -> [AXUIElement] { value(element, kAXChildrenAttribute) as? [AXUIElement] ?? [] }
+        guard let bar = value(app, kAXMenuBarAttribute), CFGetTypeID(bar) == AXUIElementGetTypeID() else { return false }
+        // The Apple menu is first. The command is in the app's own menu, File or Shell.
+        let items = children(unsafeBitCast(bar, to: AXUIElement.self)).dropFirst().prefix(3).flatMap { children($0).flatMap(children) }
+        let menu = items.map { item in
+            let key = value(item, kAXMenuItemCmdCharAttribute) as? String ?? ""
+            return MenuCommand(
+                title: value(item, kAXTitleAttribute) as? String ?? "", key: key,
+                plain: !key.isEmpty && (value(item, kAXMenuItemCmdModifiersAttribute) as? Int) == 0)
+        }
+        let english = Locale.preferredLanguages.first?.hasPrefix("en") ?? true
+        guard let found = newCommand(piece, in: menu, english: english) else { return false }
+        return AXUIElementPerformAction(items[found], kAXPressAction as CFString) == .success
     }
     func close(_ w: NativeWindow) {
         guard let button = value(w.element, kAXCloseButtonAttribute), CFGetTypeID(button) == AXUIElementGetTypeID()

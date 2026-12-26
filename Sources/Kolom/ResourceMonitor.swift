@@ -76,6 +76,22 @@ final class ResourceMonitor: ObservableObject {
         self.timer = timer
         timer.resume()
     }
+    /// The apps macOS has registered, the names of their processes, and their icons.
+    static func runningApps() -> (apps: [ProcessOwnerApp], labels: [Int32: String], icons: [String: NSImage]) {
+        var labels: [Int32: String] = [:]
+        var icons: [String: NSImage] = [:]
+        let apps: [ProcessOwnerApp] = NSWorkspace.shared.runningApplications.compactMap { app in
+            if let name = app.localizedName { labels[app.processIdentifier] = name }
+            guard let path = app.bundleURL?.path else { return nil }
+            let id = app.bundleIdentifier ?? path
+            if let icon = app.icon { icons[id] = icon }
+            return ProcessOwnerApp(
+                pid: app.processIdentifier, path: path, id: id, name: app.localizedName ?? "App",
+                owner: ProcessOwnerApp.isOwner(
+                    regular: app.activationPolicy == .regular, accessory: app.activationPolicy == .accessory, path: path))
+        }
+        return (apps, labels, icons)
+    }
     private func sample() {
         var cpuValue: Double?
         var load = host_cpu_load_info()
@@ -159,20 +175,8 @@ final class ResourceMonitor: ObservableObject {
         var icons: [String: NSImage] = [:]
         var traffic: [Int32: Double]?
         if detailed {
-            var labels: [Int32: String] = [:]
-            let identities: [ProcessOwnerApp] = DispatchQueue.main.sync {
-                NSWorkspace.shared.runningApplications.compactMap { app in
-                    if let name = app.localizedName { labels[app.processIdentifier] = name }
-                    guard let path = app.bundleURL?.path else { return nil }
-                    let id = app.bundleIdentifier ?? path
-                    if let icon = app.icon { icons[id] = icon }
-                    return ProcessOwnerApp(
-                        pid: app.processIdentifier, path: path, id: id, name: app.localizedName ?? "App",
-                        owner: ProcessOwnerApp.isOwner(
-                            regular: app.activationPolicy == .regular, accessory: app.activationPolicy == .accessory,
-                            path: path))
-                }
-            }
+            let (identities, labels, found) = DispatchQueue.main.sync { Self.runningApps() }
+            icons = found
             traffic = networkSampler.rates
             detail = processSampler.sample(apps: identities, labels: labels, network: traffic)
         }
