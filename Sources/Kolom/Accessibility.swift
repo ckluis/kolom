@@ -416,6 +416,24 @@ final class AccessibilityBridge {
         return AXUIElementPerformAction(unsafeBitCast(button, to: AXUIElement.self), kAXPressAction as CFString)
             == .success
     }
+    /// Chooses the app's own menu command for a new window or tab. Returns whether it has one.
+    func openNew(_ piece: NewPiece, pid: pid_t) -> Bool {
+        let app = AXUIElementCreateApplication(pid)
+        AXUIElementSetMessagingTimeout(app, 1)
+        func children(_ element: AXUIElement) -> [AXUIElement] { value(element, kAXChildrenAttribute) as? [AXUIElement] ?? [] }
+        guard let bar = value(app, kAXMenuBarAttribute), CFGetTypeID(bar) == AXUIElementGetTypeID() else { return false }
+        // The Apple menu is first. The command is in the app's own menu, File or Shell.
+        let items = children(unsafeBitCast(bar, to: AXUIElement.self)).dropFirst().prefix(3).flatMap { children($0).flatMap(children) }
+        let menu = items.map { item in
+            let key = value(item, kAXMenuItemCmdCharAttribute) as? String ?? ""
+            return MenuCommand(
+                title: value(item, kAXTitleAttribute) as? String ?? "", key: key,
+                plain: !key.isEmpty && (value(item, kAXMenuItemCmdModifiersAttribute) as? Int) == 0)
+        }
+        let english = Locale.preferredLanguages.first?.hasPrefix("en") ?? true
+        guard let found = newCommand(piece, in: menu, english: english) else { return false }
+        return AXUIElementPerformAction(items[found], kAXPressAction as CFString) == .success
+    }
     func close(_ w: NativeWindow) {
         guard let button = value(w.element, kAXCloseButtonAttribute), CFGetTypeID(button) == AXUIElementGetTypeID()
         else { return }

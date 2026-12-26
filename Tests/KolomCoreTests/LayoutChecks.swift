@@ -347,6 +347,7 @@ func layoutChecks() throws {
         for before in [true, false] {
             let park = isolatedParkingFrame(sample, owner: owner, screens: actualMonitors, before: before)!
             XCTAssertEqual(park.minY, sample.minY)
+            XCTAssertEqual(park.intersection(owner).width, 1)
             XCTAssertTrue(actualMonitors.filter { $0 != owner }.allSatisfy { park.intersection($0).isNull })
         }
     }

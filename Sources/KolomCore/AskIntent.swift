@@ -44,6 +44,8 @@ public enum AskAction: Equatable {
     case send([String], display: Int)
     case closeWindows([String])
     case answer(String)
+    /// `beside`: the window it opens from.
+    case new(NewPiece, app: String, beside: String, count: Int = 1, display: Int? = nil)
 }
 
 /// Where "put Slack left of Safari" or "move this to the front" wants a window.

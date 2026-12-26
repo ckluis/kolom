@@ -66,9 +66,11 @@ public struct GridTransaction: Codable {
 /// A display with neighbours on both sides (the middle of a row) falls back to
 /// its bottom edge: the window stays inside the owner's horizontal span, with
 /// only a sliver of its title bar on the owner, so macOS does not relocate it.
+/// `sliver` shows at the side: one point is the least that keeps macOS from bringing
+/// the window back, and more looks like a stray strip of another window.
 /// Return nil only when no candidate is clear of every other display.
 public func isolatedParkingFrame(
-    _ frame: CGRect, owner: CGRect, screens: [CGRect], before: Bool = true, sliver: Double = 6
+    _ frame: CGRect, owner: CGRect, screens: [CGRect], before: Bool = true, sliver: Double = 1
 ) -> CGRect? {
     guard frame.width.isFinite, frame.height.isFinite, frame.minY.isFinite else { return nil }
     let foreign = screens.filter { $0 != owner }
@@ -87,7 +89,7 @@ public func isolatedParkingFrame(
     guard frame.width <= owner.width - 2 * margin else { return nil }
     for left in [before, !before] {
         let candidate = CGRect(
-            x: left ? owner.minX + margin : owner.maxX - margin - frame.width, y: owner.maxY - sliver,
+            x: left ? owner.minX + margin : owner.maxX - margin - frame.width, y: owner.maxY - 6,
             width: frame.width, height: frame.height)
         if clear(candidate) { return candidate }
     }

@@ -9,6 +9,8 @@
   - questions: "what do I have open?", "how many browser windows are there?"
 
   When it works out for itself what to close or quit, it names it and asks first. It still runs on Apple's on-device model, and nothing leaves your Mac.
+- **New windows and tabs by asking.** "Open a fresh Safari window", "new tab in Safari", "open three new tabs" or "⌘T in Safari" choose the app's own menu command. "New tab" without an app goes to the app in use, or to your browser if that app has no tabs. An app without such a command says so.
+- **Less of the windows beyond the right edge.** Windows that are scrolled out of sight left a strip 6 points wide at the edge of the screen, over the last column. It is 1 point now, the least macOS allows without bringing the window back.
 - **The microphone is only crossed out when you switched listening off**, not each time it has finished listening.
 - **Undo for the layout.** ⌃⌥Z, "undo that" or the menu takes back the last move, resize, reorder or setup, up to 40 of them; "redo" does it again. A request with several steps is undone as one. Quitting, closing and hiding cannot be undone, and Kolom says so.
 - **Saved setups.** Arrange your windows and say "save this as Writing". "Set up Writing" opens the apps that are missing and puts every window back in order, at the same widths, on the same screens. Other windows stay open after them. Documents and tabs are not part of a setup. Replacing or deleting one asks first.

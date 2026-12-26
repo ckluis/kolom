@@ -267,6 +267,7 @@ final class AskModel: ObservableObject {
         case .grid(let columns, let rows, _): "Opening a \(columns)×\(rows) Terminal grid…"
         case .undoGrid: "Undoing the last grid…"
         case .open(let apps, _): "Opening \(apps.formatted(.list(type: .and)))…"
+        case .new(let piece, let app, _, _, _): "Opening a \(piece.name) in \(app)…"
         case .quit(let apps): "Quitting \(apps.formatted(.list(type: .and)))…"
         case .setUp(let name): "Setting up \(name)…"
         case .check: "Measuring for a second…"

@@ -40,6 +40,35 @@ func planChecks() {
     XCTAssertEqual(sureRequest("put Photoshop before Slack", desk: desk), nil)
     XCTAssertEqual(matchClosed("photoshop", in: desk), "Adobe Photoshop 2026")
 
+    // A new window or tab of an app that is open, which is not the same as showing it.
+    for (text, piece, id) in [
+        ("open a fresh safari browser", NewPiece.window, "budget"), ("open a new safari window", .window, "budget"), ("open another Safari", .window, "budget"),
+        ("open a fresh safari tab", .tab, "budget"), ("Can you open a new tab in Safari, please", .tab, "budget"), ("new tab", .tab, "budget"),
+        ("cmd+t in Safari", .tab, "budget"), ("open a new browser window", .window, "budget"), ("I need a blank tab", .tab, "budget"),
+        ("new window", .window, "slack"), ("a new TextEdit window", .window, "notes"), ("open a private window", .privateWindow, "budget"),
+        ("open a new terminal tab", .tab, "server"), ("open a new tab in the pull request window", .tab, "pull"),
+    ] {
+        guard case .new(piece, _, id, 1, nil)? = sureRequest(text, desk: desk) else { XCTAssertEqual(text, "a new \(piece.name)"); continue }
+    }
+    XCTAssertEqual(sureRequest("open three new tabs in Safari", desk: desk), .new(.tab, app: "Safari", beside: "budget", count: 3))
+    XCTAssertEqual(sureRequest("open a new Safari window on screen 2", desk: desk), .new(.window, app: "Safari", beside: "budget", display: 2))
+    XCTAssertEqual(sureRequest("open a new calendar window", desk: desk), .open(apps: ["Calendar"], display: nil))
+    for text in [
+        "open Safari", "show the new tab", "close the new tab", "put the new window first", "move Safari to a new window", "open a new terminal window", "give me two new terminals",
+        "what is in the new window", "show me my browsers", "open a new tab with github.com", "clean this up", "clean up the windows", "clean my screen", "clean up", "open a window seat booking",
+        "undo", "make Slack wider",
+    ] {
+        if case .new? = sureRequest(text, desk: desk) { XCTAssertEqual(text, "nothing new") }
+    }
+    func menu(_ items: [(String, String, Bool)]) -> [MenuCommand] { items.map { .init(title: $0.0, key: $0.1, plain: $0.2) } }
+    let safari = menu([("Settings…", ",", true), ("New Window", "N", true), ("New Private Window", "N", false), ("New Tab", "T", true)])
+    XCTAssertEqual([NewPiece.window, .tab, .privateWindow].map { newCommand($0, in: safari) }, [1, 3, 2])
+    XCTAssertEqual(newCommand(.window, in: menu([("New Text File", "N", true), ("New Window", "N", false)])), 1)
+    XCTAssertEqual(newCommand(.window, in: menu([("New", "N", true)])), 0)
+    XCTAssertEqual(newCommand(.window, in: menu([("New Private Window", "N", false), ("New Finder Window", "N", true)])), 1)
+    XCTAssertEqual(newCommand(.window, in: menu([("New Message", "N", true)])), nil)
+    XCTAssertEqual(newCommand(.tab, in: menu([("Show Fonts", "T", true)])), nil)
+
     // The words correct the model where they are clear.
     func plan(_ action: String, _ text: String, _ more: [String: Any] = [:], on desk: AskDesk) -> (actions: [AskAction], problem: String?) {
         resolvePlan(["steps": [settle(action, text, desk: desk).merging(more) { a, _ in a }]], text: text, desk: desk)

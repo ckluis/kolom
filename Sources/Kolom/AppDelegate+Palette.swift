@@ -471,6 +471,8 @@ extension AppDelegate {
         case .closeTitled(let id, let title):
             guard model.windows[id] != nil else { return done(false, "“\(title)” is no longer open.") }
             closeWindow(id, called: "“\(title)”", done: done)
+        case .new(let piece, let app, let window, let count, let number):
+            openNew(piece, app: app, from: window, count: count, on: number.flatMap(display), done: done)
         case .gather, .tidy, .show, .place, .put, .trade, .sizes, .send, .closeWindows: performPlan(action, screens: screens, done: done)
         default: done(false, "")
         }
@@ -485,6 +487,38 @@ extension AppDelegate {
                 self.model.focus(id)
             }
             done(closed, closed ? "Closed \(name)" : "\(app) has not closed that window. It may be asking about it")
+        }
+    }
+    /// A new window or tab, by the app's own menu command: what ⌘N or ⌘T does there.
+    private func openNew(
+        _ piece: NewPiece, app: String, from id: String, count: Int, on display: DisplayModel?, done: @escaping (Bool, String) -> Void
+    ) {
+        guard let window = model.windows[id] else { return done(false, "That \(app) window is no longer open.") }
+        let pid = window.pid
+        if let display { model.launchTargets[pid] = (display.id, Date().addingTimeInterval(20)) }
+        func ours() -> Set<String> { Set(model.windows.values.filter { $0.pid == pid }.map(\.id)) }
+        let before = ours()
+        let what = count == 1 ? "a new \(app) \(piece.name)" : "\(count) new \(app) \(piece.name)s"
+        model.focus(id)
+        // The command goes to the window in front, so the app has to be there first.
+        wait(2, until: { NSWorkspace.shared.frontmostApplication?.processIdentifier == pid }) { _ in
+            func next(_ made: Int) {
+                guard made < count else { return finish() }
+                guard self.model.bridge.openNew(piece, pid: pid) else {
+                    return done(false, made > 0 ? "Only \(made) of \(what) opened" : "\(app) has no command for a new \(piece.name)")
+                }
+                DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { next(made + 1) }
+            }
+            func finish() {
+                if piece == .tab { return done(true, "Opened \(what)") }
+                self.model.scheduleRefresh()
+                self.wait(5, until: { ours().subtracting(before).count >= count }) { opened in
+                    guard let new = ours().subtracting(before).sorted().last else { return done(false, "\(app) was asked for \(what), but none has appeared") }
+                    self.model.focus(new)
+                    done(true, "Opened \(what)")
+                }
+            }
+            next(0)
         }
     }
     static let noSetups = "No setups are saved yet. Arrange your windows, then say “save this as Writing”."
