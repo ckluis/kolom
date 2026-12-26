@@ -92,7 +92,7 @@
     buttons.forEach((b) => b.addEventListener('click', () => { stop(); go((focus + +b.dataset.step + cols.length) % cols.length); }));
     rail.addEventListener('click', (e) => { const i = e.target.closest('i'); if (i) { stop(); go(+i.dataset.col); } });
     // Each request is spoken word by word in the bar; then the strip goes there.
-    const tour = [[4, 'focus Music'], [1, 'focus Terminal'], [8, 'focus Mail'], [3, 'focus Notes'], [0, 'focus Code']];
+    const tour = [[4, 'show my music'], [8, 'go to my mail'], [3, 'find the launch checklist'], [0, 'back to my code']];
     if (!RM.matches) {
       let beat = 0;
       timer = setInterval(() => {

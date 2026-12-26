@@ -277,7 +277,7 @@
 .ask-mic { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 50%; color: rgba(255,255,255,.5); flex: none; }
 .ask-mic svg { width: 24px; height: 24px; }
 .scene.ask-hear .ask-mic { color: #ff6b5e; background: rgba(255,107,94,.16); animation: hear 1.4s ease-in-out infinite; }
-.scene.ask-hear .ask-mic .off { display: none; }
+.ask-mic .off { display: none; }
 @keyframes hear { 50% { box-shadow: 0 0 0 9px rgba(255,107,94,.12); } }
 .ask-yes { height: 30px; padding: 0 14px; border-radius: 99px; font: 650 15px var(--sans); color: #10120e; background: var(--lime); }
 .ask-chips { display: flex; gap: 8px; margin-top: 12px; padding-left: 8px; transition: opacity .25s; }

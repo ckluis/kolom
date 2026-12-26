@@ -41,7 +41,7 @@
   <div class="wrap hero-top">
     <h1 id="hero-h"><span>Your Mac has AI.</span> <span>Put it to work.</span></h1>
     <div class="hero-say">
-      <p>Say “open Notes, then put it first” and Kolom does it, using the AI already built into your Mac. Nothing you say leaves it. Every window gets its own column on one long strip, so nothing overlaps and nothing gets squeezed.</p>
+      <p>Say “put my browsers side by side” and Kolom does it, using the AI already built into your Mac. Nothing you say leaves it. Every window gets its own column on one long strip, so nothing overlaps and nothing gets squeezed.</p>
       <p class="acts"><a class="btn" href="#install">Install Kolom</a><a class="btn line" href="#demo">Try it here</a></p>
       <p class="fine">Free, open source, alpha. Asking needs macOS 26 or later with Apple Intelligence. The rest works from macOS 13.</p>
     </div>
@@ -90,7 +90,7 @@
     </div>
 
     <div class="dm-bezel">
-      <div class="dm-fit" tabindex="0" role="application" aria-roledescription="simulated Mac screen" aria-label="Kolom, simulated. Click a rail icon to focus a window. Swipe or drag sideways to scroll. Option-arrow keys move between columns, Option-1 to 9 focus a window, Option-D shows the desktop, Option-K opens Ask Kolom, Option-M opens Kolom’s commands.">
+      <div class="dm-fit" tabindex="0" role="application" aria-roledescription="simulated Mac screen" aria-label="Kolom, simulated. Click a rail icon to focus a window. Swipe or drag sideways to scroll. Option-arrow keys move between columns, Option-1 to 9 focus a window, Option-D shows the desktop, Control-Option-Space opens Ask Kolom, Option-M opens Kolom’s commands.">
         <noscript><p class="dm-no">The demo needs JavaScript.</p></noscript>
       </div>
     </div>
@@ -104,16 +104,18 @@
   <div class="wrap">
     <div class="row">
       <div class="say">
-        <h2 id="ask-h">Tell your windows where to go.</h2>
-        <p>Press <kbd>⌥</kbd> <kbd>K</kbd> and talk. Stop talking and Kolom does it. Rather type? Just start typing, and the microphone closes.</p>
-        <p>Open, close, hide, move, resize and reorder apps, or ask for a whole grid of terminals. One request can hold up to six steps.</p>
+        <h2 id="ask-h">Say it your way.</h2>
+        <p>Press <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>Space</kbd> and talk. Stop talking and Kolom does it. Rather type? Just start typing, and the microphone closes.</p>
+        <p>Kolom knows what is open, so describe a window the way you would to a person. Move, stack, resize and close, open a new tab or a website, and chain up to six steps in one request.</p>
+        <p>A vague request can be misread. Say “undo that” and your windows move back.</p>
         <p><button class="link" type="button" data-chapter="4">See it in the demo</button></p>
       </div>
       <ul class="fig asks">
-        <li><q>Open Safari and Notes</q><span class="g pair" aria-hidden="true"><i class="on"></i><i class="on"></i><i></i></span></li>
-        <li><q>Put Slack before Safari</q><span class="g s" aria-hidden="true"><i class="on"></i><i></i><i></i></span></li>
+        <li><q>Stack the apps I talk to people in</q><span class="g stk" aria-hidden="true"><i class="on"></i><i class="on"></i><i class="tall"></i></span></li>
+        <li><q>Open GitHub in a new Safari tab</q><span class="g tab" aria-hidden="true"><i></i><i class="on"></i><i class="page"></i></span></li>
         <li><q>Open Notes, then put it first</q><span class="g first" aria-hidden="true"><i class="on"></i><i></i><i></i><i></i></span></li>
-        <li><q>3×2 terminals on screen 2</q><span class="g c3" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span></li>
+        <li><q>Why is my Mac slow?</q><span class="g bars" aria-hidden="true"><i class="on"></i><i></i><i></i></span></li>
+        <li><q>3×2 terminals on screen&nbsp;2</q><span class="g c3" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></span></li>
       </ul>
     </div>
     <dl class="facts">
@@ -136,7 +138,7 @@
       <li><span><kbd>⌥</kbd><kbd>←</kbd><kbd>→</kbd></span><b>Option + arrows</b>Previous or next column</li>
       <li><span><kbd>⌥</kbd><kbd>1</kbd></span><b>Option + 1 to 9</b>Jump to a window</li>
       <li><span><kbd>⌥</kbd><kbd>D</kbd></span><b>Option + D</b>Slide to the desktop</li>
-      <li><span><kbd>⌥</kbd><kbd>K</kbd></span><b>Option + K</b>Ask, out loud or typed</li>
+      <li><span><kbd>⌃</kbd><kbd>⌥</kbd><kbd>Space</kbd></span><b>Control + Option + Space</b>Ask, out loud or typed</li>
       <li><span><kbd>⌥</kbd><kbd>M</kbd></span><b>Option + M</b>All of Kolom’s commands</li>
       <li><span><kbd>⌃</kbd><kbd>⌥</kbd><kbd>K</kbd></span><b>Control + Option + K</b>Move this window</li>
     </ul>
@@ -144,7 +146,22 @@
 </section>
 
 <section class="band rows" id="features" aria-label="Features">
-  <div class="wrap row flip" id="displays">
+  <div class="wrap row flip" id="setups">
+    <div class="say">
+      <h2>Name an arrangement. Get it back.</h2>
+      <p>Put your windows how you like them and say “save this as Writing”. Later, “set up Writing” opens the apps that are missing and puts every window back in order, at the same widths, on the same displays.</p>
+      <p>Your setups are in Spotlight too. For Siri, paste a setup’s link into a shortcut once.</p>
+      <p class="fine">A setup remembers apps and their places, not the documents or tabs inside them.</p>
+    </div>
+    <div class="fig sets" role="img" aria-label="Save this as Writing keeps Notes, Safari and Music in order. Set up Writing brings the same three columns back.">
+      <q>Save this as Writing</q>
+      <div class="sets-s"><i>Notes</i><i>Safari</i><i>Music</i></div>
+      <q>Set up Writing</q>
+      <div class="sets-s back"><i>Notes</i><i>Safari</i><i>Music</i></div>
+    </div>
+  </div>
+
+  <div class="wrap row" id="displays">
     <div class="say">
       <h2>Every display gets its own strip.</h2>
       <p>Each one keeps its own columns, focus and place. Unplug a monitor and its windows join your main display. Plug it back in and they go home.</p>
@@ -161,7 +178,7 @@
     </div>
   </div>
 
-  <div class="wrap row" id="disk">
+  <div class="wrap row flip" id="disk">
     <div class="say">
       <h2>See what is using your Mac.</h2>
       <p>CPU, memory and network sit at the foot of the rail. Click them and every process is grouped under the app that started it, down to the dev server you forgot about.</p>
@@ -180,7 +197,7 @@
     </div>
   </div>
 
-  <div class="wrap row flip" id="speed">
+  <div class="wrap row" id="speed">
     <div class="say">
       <h2>One slow app stays one slow app.</h2>
       <p>Every app has its own queue for window moves. When one stops answering, its windows wait and the rest of the strip keeps scrolling.</p>
@@ -226,7 +243,7 @@
       <p>Pause or quit and each window returns to where you had it. If Kolom crashes, a small watchdog does the same for your windows and your wallpaper. <button class="link" type="button" data-chapter="5">Watch it happen</button></p>
     </div>
     <dl class="facts">
-      <div><dt>It asks for</dt><dd><b>Accessibility</b>, to move and resize windows. <b>Automation</b>, only when you create a Terminal grid. <b>Microphone</b>, only if you talk to Kolom. It listens while the <kbd>⌥</kbd> <kbd>K</kbd> bar is open, and no audio is kept or sent.</dd></div>
+      <div><dt>It asks for</dt><dd><b>Accessibility</b>, to move and resize windows. <b>Automation</b>, only when you create a Terminal grid. <b>Microphone</b>, only if you talk to Kolom. It listens while the <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>Space</kbd> bar is open, and no audio is kept or sent.</dd></div>
       <div><dt>It never does</dt><dd>Screen capture, telemetry, code injection, or changes to System Integrity Protection.</dd></div>
       <div><dt>It sends</dt><dd>One request a day to GitHub, to see if there is a newer release. You can turn it off. The first time you talk to Kolom, macOS may download Apple’s speech model.</dd></div>
     </dl>
@@ -259,7 +276,7 @@
       <details><summary>Will the AI part work on my Mac?</summary><p>Yes, if it has an M1 chip or later, or is a MacBook Neo, runs macOS 26 or later, and has Apple Intelligence turned on in a language Apple supports. On any other Mac with macOS 13 or later you get everything else: the strip, the shortcuts, displays, the dashboard and the Disk Map.</p></details>
       <details><summary>Why is there no download?</summary><p>There is no notarized build yet, so the installer builds Kolom on your Mac and signs it with a certificate it creates there. Updates come from Kolom’s own menu.</p></details>
       <details><summary>Will the shortcuts get in my way?</summary><p>They can. Kolom takes a few Option keys while it is on, so the special characters on those keys can’t be typed until you pause it. You can change any shortcut, or switch it off, in Kolom’s guide under Moves.</p></details>
-      <details><summary>Is it always listening?</summary><p>No. Kolom listens only while the <kbd>⌥</kbd> <kbd>K</kbd> bar is open, and stops after 8 seconds of silence. The microphone button in the bar switches listening off until you turn it on again.</p></details>
+      <details><summary>Is it always listening?</summary><p>No. Kolom listens only while the <kbd>⌃</kbd> <kbd>⌥</kbd> <kbd>Space</kbd> bar is open, and stops after 8 seconds of silence. The microphone button in the bar switches listening off until you turn it on again.</p></details>
       <details><summary>Can I leave an app out?</summary><p>Yes. Exclude any app and Kolom leaves its windows alone. Dialogs, full-screen windows and windows that can’t be resized are left out already.</p></details>
       <details><summary>Can I run it next to another tiling manager?</summary><p>Pause the other one first. Two apps moving the same windows will fight.</p></details>
     </div>

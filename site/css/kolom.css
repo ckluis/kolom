@@ -200,9 +200,18 @@ h1 span { display: block; }
 .g { flex: none; display: grid; gap: 4px; width: 116px; height: 72px; }
 .g i { border-radius: 3px; background: var(--lime); }
 .c3 { grid-template-columns: repeat(3, 1fr); } .c4 { grid-template-columns: repeat(4, 1fr); } .c6 { grid-template-columns: repeat(6, 1fr); }
-.s { grid-template-columns: 1fr 1.7fr 1fr; } .two { grid-template-columns: 1.3fr 1fr; gap: 12px; }
-.pair { grid-template-columns: 1fr 1fr .5fr; } .first { grid-template-columns: 1.3fr 1fr 1fr .5fr; }
-.s i, .two i, .pair i, .first i { background: #3d5531; } .g i.on { background: var(--lime); }
+.first { grid-template-columns: 1.3fr 1fr 1fr .5fr; }
+.stk { grid-template: 1fr 1fr / 1fr 1.4fr; } .stk .tall { grid-area: 1 / 2 / 3 / 3; }
+.tab { grid-template: 12px 1fr / 1fr 1fr 1fr; } .tab .page { grid-column: 1 / -1; }
+.bars i:nth-child(2) { width: 55%; } .bars i:nth-child(3) { width: 30%; }
+.stk i, .tab i, .bars i, .first i { background: #3d5531; } .g i.on { background: var(--lime); }
+
+.sets { background: #dfe8cf; padding: clamp(20px, 3vw, 40px); display: grid; gap: 14px; }
+.sets q { quotes: none; font: 600 clamp(19px, 2vw, 27px)/1.2 var(--display); letter-spacing: -.02em; }
+.sets-s + q { margin-top: 18px; }
+.sets-s { display: grid; grid-template-columns: 1.1fr 1.7fr .9fr; gap: 8px; height: clamp(96px, 11vw, 150px); }
+.sets-s i { font-style: normal; font-size: 15px; font-weight: 600; padding: 10px 12px; border-radius: 8px; background: #fff; }
+.sets-s.back i { background: var(--leaf); color: #fff; }
 
 .disk { display: grid; gap: 4px; padding: 0; border-radius: 14px; aspect-ratio: 16 / 11; grid-template: "a a b c c" 1fr "a a b c c" .8fr "a a d c c" .5fr "g f d e e" .8fr "p p p p p" auto / 1.15fr 1fr 1.05fr 1fr .8fr; }
 .t { padding: 12px 14px; border-radius: 4px; line-height: 1.25; min-width: 0; overflow: hidden; color: #fff; }
@@ -273,7 +282,7 @@ details p { padding: 0 40px 22px 0; max-width: 62ch; }
 @media (max-width: 620px) {
   .hv-frame { box-shadow: 0 0 0 5px var(--ink), 0 0 0 220vmax rgba(212, 255, 74, .66); }
   .hv-frame, .hv-wall, .hv-world { border-radius: 6px; }
-  .hv-menubar { display: none; } .hv-rail { top: 0; min-width: 15px; width: 4.4%; border-radius: 6px 0 0 6px; }
+  .hv-menubar { display: none; } .hv-rail { top: 0; gap: 1.6%; min-width: 15px; width: 4.4%; border-radius: 6px 0 0 6px; }
   .dm-chs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .dm-cap { flex-direction: column; align-items: stretch; gap: 12px; }
   .dm-cap-a { justify-content: flex-start; }
