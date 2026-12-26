@@ -79,6 +79,7 @@ Press **⌃⌥Space** and say what you want:
 | `8 terminals` | a 4×2 grid on the screen under your pointer |
 | `open Safari and Notes` | opens both, or shows the windows they already have; add "on screen 2" to put them there |
 | `open a fresh Safari window` · `new tab in Safari` · `open three new tabs` | uses the app's own command for a new window or tab |
+| `open GitHub in a new Safari tab` · `go to bbc.com` | opens a well-known site by name, or any site by its address |
 | `close Slack and Notes` · `close this window` · `hide Mail` | quits or hides apps, or closes one window; an app with unsaved work still asks |
 | `put Slack before Safari` · `stack Notes under Safari` · `swap Mail and Notes` · `move this to the front` | rearranges the strip |
 | `arrange Slack, Safari, Notes` | puts them first, in that order |

@@ -473,6 +473,8 @@ extension AppDelegate {
             closeWindow(id, called: "“\(title)”", done: done)
         case .new(let piece, let app, let window, let count, let number):
             openNew(piece, app: app, from: window, count: count, on: number.flatMap(display), done: done)
+        case .sites(let sites, let piece, let app, let window):
+            openSites(sites, piece, app: app, from: window, done: done)
         case .gather, .tidy, .show, .place, .put, .trade, .sizes, .send, .closeWindows: performPlan(action, screens: screens, done: done)
         default: done(false, "")
         }
@@ -519,6 +521,40 @@ extension AppDelegate {
                 }
             }
             next(0)
+        }
+    }
+    /// Pages in tabs of the browser window in use, or of a new one.
+    private func openSites(_ sites: [AskSite], _ piece: NewPiece, app: String?, from id: String?, done: @escaping (Bool, String) -> Void) {
+        let names = spokenList(sites.map(\.name))
+        let running = id.flatMap { model.windows[$0] }
+        let browser = running.flatMap { NSRunningApplication(processIdentifier: $0.pid)?.bundleURL } ?? app.flatMap { Self.installedApps()[$0] }
+            ?? NSWorkspace.shared.urlForApplication(toOpen: sites[0].url)
+        guard let browser else { return done(false, "There is no browser to open \(names) in.") }
+        let called = app ?? browser.deletingPathExtension().lastPathComponent
+        func load(_ place: String) {
+            // In order, one by one: a browser may shuffle a list.
+            func next(_ index: Int) {
+                guard index < sites.count else {
+                    model.scheduleRefresh()
+                    return done(true, "Opened \(names) in \(place)")
+                }
+                NSWorkspace.shared.open([sites[index].url], withApplicationAt: browser, configuration: NSWorkspace.OpenConfiguration()) { _, error in
+                    DispatchQueue.main.async {
+                        if let error { return done(false, "\(called) could not open \(sites[index].name): \(error.localizedDescription)") }
+                        next(index + 1)
+                    }
+                }
+            }
+            next(0)
+        }
+        // The page goes to the browser window in front.
+        guard let id, let running else { return load(called) }
+        if piece == .window {
+            return openNew(.window, app: called, from: id, count: 1, on: nil) { ok, problem in ok ? load("a new \(called) window") : done(false, problem) }
+        }
+        model.focus(id)
+        wait(2, until: { NSWorkspace.shared.frontmostApplication?.processIdentifier == running.pid }) { _ in
+            load(sites.count == 1 ? "a new \(called) tab" : "new \(called) tabs")
         }
     }
     static let noSetups = "No setups are saved yet. Arrange your windows, then say “save this as Writing”."

@@ -268,6 +268,7 @@ public enum AskWords {
 /// open: "put Slack before Safari" needs no model. Given in window ids. Nil leaves it to the model.
 public func sureRequest(_ text: String, desk: AskDesk) -> AskAction? {
     let polite = text.replacingOccurrences(of: #"^\W*(no|nah|oh|ok|okay|actually|wait|hey|oops|and|so)\b[\s,]*"#, with: "", options: [.regularExpression, .caseInsensitive])
+    if let site = writtenSite(polite, desk: desk) { return site }
     if let new = writtenNew(polite, desk: desk) { return new }
     guard let action = writtenRequest(polite) else { return nil }
     let apps = Array(Set(desk.windows.map(\.app)))

@@ -60,6 +60,29 @@ func planChecks() {
     ] {
         if case .new? = sureRequest(text, desk: desk) { XCTAssertEqual(text, "nothing new") }
     }
+    // Pages, by address or by a well-known name.
+    func opened(_ text: String) -> String {
+        guard case .sites(let sites, let piece, let app, let id)? = sureRequest(text, desk: desk) else { return "nothing" }
+        return "\(sites.map(\.url.absoluteString).joined(separator: " ")) \(piece.name) \(app ?? "-") \(id ?? "-")"
+    }
+    for (text, result) in [
+        ("open github in a fresh safari tab", "https://github.com tab Safari budget"), ("open a new tab with github.com", "https://github.com tab Safari budget"),
+        ("Open YouTube in a new window", "https://www.youtube.com window Safari budget"), ("open youtube", "https://www.youtube.com tab Safari budget"),
+        ("go to bbc.com/news", "https://bbc.com/news tab Safari budget"), ("open a new safari tab for hacker news", "https://news.ycombinator.com tab Safari budget"),
+        ("open github and youtube in new tabs", "https://github.com https://www.youtube.com tab Safari budget"), ("open example dot com in a new tab", "https://example.com tab Safari budget"),
+        ("open localhost:3000 in a new tab", "http://localhost:3000 tab Safari budget"), ("open google docs in safari", "https://docs.google.com tab Safari budget"),
+        ("can you open reddit in another tab please", "https://www.reddit.com tab Safari budget"), ("new tab github", "nothing"),
+        // Windows and apps that are there, and other uses of the words.
+        ("open slack", "nothing"), ("open the google sheets budget", "nothing"), ("open notes.txt", "nothing"), ("close github", "nothing"), ("put github next to slack", "nothing"),
+        ("open a new tab", "nothing"), ("what is on youtube", "nothing"), ("open photoshop", "nothing"), ("show my github pull request", "nothing"), ("open mail me@example.com", "nothing"),
+    ] where text != "new tab github" { XCTAssertEqual(text + " → " + opened(text), text + " → " + result) }
+    XCTAssertEqual(opened("new tab github"), "https://github.com tab Safari budget")
+    for text in ["open acme in a new tab", "open github in a private window"] {
+        guard case .answer? = sureRequest(text, desk: desk) else { XCTAssertEqual(text, "an answer"); continue }
+    }
+    for text in ["open the pull request in a new window", "open Calendar in a new window", "open TextEdit in a new window"] {
+        if case .answer? = sureRequest(text, desk: desk) { XCTAssertEqual(text, "no answer") }
+    }
     func menu(_ items: [(String, String, Bool)]) -> [MenuCommand] { items.map { .init(title: $0.0, key: $0.1, plain: $0.2) } }
     let safari = menu([("Settings…", ",", true), ("New Window", "N", true), ("New Private Window", "N", false), ("New Tab", "T", true)])
     XCTAssertEqual([NewPiece.window, .tab, .privateWindow].map { newCommand($0, in: safari) }, [1, 3, 2])

@@ -124,6 +124,7 @@ public func askSubject(_ action: AskAction) -> String? {
     case .open(let apps, _), .hide(let apps): apps.count == 1 ? apps[0] : nil
     case .focus(let app): app
     case .new(_, let app, _, _, _): app
+    case .sites(_, _, let app, _): app
     case .move(let app, _), .resize(_, let app), .reorder(let app, _): app
     default: nil
     }

@@ -46,6 +46,8 @@ public enum AskAction: Equatable {
     case answer(String)
     /// `beside`: the window it opens from.
     case new(NewPiece, app: String, beside: String, count: Int = 1, display: Int? = nil)
+    /// Web pages, each in a tab of its own. `app` nil: the browser macOS uses.
+    case sites([AskSite], NewPiece, app: String?, beside: String?)
 }
 
 /// Where "put Slack left of Safari" or "move this to the front" wants a window.
