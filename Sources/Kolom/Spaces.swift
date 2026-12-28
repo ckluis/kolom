@@ -10,7 +10,11 @@ enum Spaces {
         let current: UInt64
         /// Every Space it has, in Mission Control order.
         let ordered: [UInt64]
+        /// The Space it shows belongs to a full-screen app, or two side by side.
+        let fullScreen: Bool
     }
+    /// The WindowServer's type for such a Space; a desktop is 0.
+    private static let fullScreenType = 4
 
     private typealias Connection = @convention(c) () -> Int32
     private typealias CopySpaces = @convention(c) (Int32) -> Unmanaged<CFArray>?
@@ -49,12 +53,15 @@ enum Spaces {
         var result: [String: Display] = [:]
         for entry in list {
             guard let id = entry["Display Identifier"] as? String,
-                let current = ((entry["Current Space"] as? [String: Any])?["ManagedSpaceID"] as? NSNumber)?.uint64Value
+                let space = entry["Current Space"] as? [String: Any],
+                let current = (space["ManagedSpaceID"] as? NSNumber)?.uint64Value
             else { continue }
             let ordered = (entry["Spaces"] as? [[String: Any]] ?? []).compactMap {
                 ($0["ManagedSpaceID"] as? NSNumber)?.uint64Value
             }
-            result[id] = Display(current: current, ordered: ordered)
+            result[id] = Display(
+                current: current, ordered: ordered,
+                fullScreen: (space["type"] as? NSNumber)?.intValue == fullScreenType)
         }
         // "Main" stands for every display when Spaces are shared.
         if let shared = result["Main"] {

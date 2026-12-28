@@ -108,7 +108,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
         }
         stripInput.consume = { [weak self] point, dx, dy in
             guard let self, self.model.acting, !self.model.interacting, !self.model.agentBusy,
-                let display = self.model.displays.first(where: { $0.frame.contains(point) })
+                let display = self.model.displays.first(where: { $0.frame.contains(point) }),
+                // A full-screen app has the display, and its scrolling, to itself.
+                !self.model.fullScreen.contains(display.id)
             else { return false }
             let top = NSScreen.screens.first?.frame.maxY ?? 0
             let cocoa = NSPoint(x: point.x, y: top - point.y)

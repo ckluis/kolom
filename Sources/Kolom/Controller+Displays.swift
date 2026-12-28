@@ -16,7 +16,10 @@ extension KolomController {
                 return "\(pid):\(number)"
             })
     }
+    /// Whether the Dock hides itself, which can be changed at any time.
+    static var dockHides: Bool { UserDefaults(suiteName: "com.apple.dock")?.bool(forKey: "autohide") ?? false }
     func realDisplays() -> [DisplayModel] {
+        let dockHides = Self.dockHides
         let top = NSScreen.screens.first?.frame.maxY ?? 0
         return NSScreen.screens.map { s in
             let number = (s.deviceDescription[NSDeviceDescriptionKey("NSScreenNumber")] as? NSNumber)?.uint32Value ?? 0
@@ -27,7 +30,9 @@ extension KolomController {
                 }
                 ?? "display-\(number)"
             return DisplayModel(
-                id: identity, name: s.localizedName, frame: accessibilityRect(s.visibleFrame, primaryTop: top),
+                id: identity, name: s.localizedName, 
+                frame: accessibilityRect(
+                    usableFrame(visible: s.visibleFrame, screen: s.frame, dockHides: dockHides), primaryTop: top),
                 screen: s)
         }
     }
@@ -69,6 +74,8 @@ extension KolomController {
     /// so Kolom does not try to infer when it may resume.
     func handleSpaceChange() {
         if !enabled {
+            // Performance and the guide can be open while paused.
+            if let spaces = Spaces.current(), noteFullScreen(spaces) { layoutChanged?() }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { [weak self] in self?.rescueDroppedOnThisSpace() }
             return
         }
@@ -98,10 +105,15 @@ extension KolomController {
     /// nil when macOS does not say which Space is shown (Kolom then pauses on a Space
     /// change, as before 0.2.14).
     @discardableResult func syncSpaces() -> Bool? {
-        guard enabled, let shown = Spaces.shown() else { return nil }
+        guard enabled, let spaces = Spaces.current() else { return nil }
+        let shown = spaces.mapValues { SpaceStrips.Shown(current: $0.current, ordered: $0.ordered) }
         let live = Set(realDisplays().map(\.id))
+        let screenChanged = noteFullScreen(spaces)
         let swapped = strips.update(shown.filter { live.contains($0.key) }, workspaces: &workspaces)
-        guard !swapped.isEmpty else { return true }
+        guard !swapped.isEmpty else {
+            if screenChanged { layoutChanged?() }
+            return true
+        }
         record(
             "space",
             [
@@ -116,6 +128,21 @@ extension KolomController {
         expected = [:]
         saveLayout()
         layoutChanged?()
+        return true
+    }
+
+    /// Displays that now show a full-screen app: the rail and everything else beside the
+    /// strip stay off them. Side panels open there wait until the app leaves full screen.
+    /// Returns whether that changed.
+    private func noteFullScreen(_ spaces: [String: Spaces.Display]) -> Bool {
+        let live = Set(realDisplays().map(\.id))
+        let now = Set(spaces.filter { live.contains($0.key) && $0.value.fullScreen }.keys)
+        guard now != fullScreen else { return false }
+        let entered = now.subtracting(fullScreen)
+        sidePanelsAway.formIntersection(now)
+        sidePanelsAway.formUnion(entered.filter { $0 == performanceDisplay || $0 == guideDisplay })
+        fullScreen = now
+        record("full screen", ["displays": now.sorted()])
         return true
     }
 
@@ -299,6 +326,7 @@ extension KolomController {
     }
     func screensChanged() {
         guard enabled else { return }
+        dockHid = Self.dockHides
         record("screens", ["displays": realDisplays().map { "\($0.name) \(Int($0.frame.width))x\(Int($0.frame.height))" }])
         animation?.invalidate()
         animation = nil

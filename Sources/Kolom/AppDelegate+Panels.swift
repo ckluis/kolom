@@ -88,15 +88,20 @@ extension AppDelegate {
     func syncStripPanels() {
         // Raising a panel asks the WindowServer; mid-scroll the order does not change.
         let raise = !model.inMotion
-        let liveDisplays = Set(model.displays.map(\.id))
+        // A full-screen app has its display to itself.
+        let strips = model.displays.filter { !model.fullScreen.contains($0.id) }
+        let liveDisplays = Set(strips.map(\.id))
         for id in Array(railPanels.keys) where !liveDisplays.contains(id) {
             railPanels.removeValue(forKey: id)?.close()
         }
         for id in Array(commandPanels.keys) where !liveDisplays.contains(id) {
             commandPanels.removeValue(forKey: id)?.close()
         }
-        for d in model.displays {
-            guard let screen = d.screen else { continue }
+        for d in strips {
+            guard d.screen != nil else { continue }
+            let area = NSRect(
+                x: d.frame.minX, y: (NSScreen.screens.first?.frame.maxY ?? 0) - d.frame.maxY, width: d.frame.width,
+                height: d.frame.height)
             let panel = railPanels[d.id] ?? makeRail()
             if railPanels[d.id] == nil {
                 panel.contentView = NSHostingView(rootView: RailView(model: model, displayID: d.id))
@@ -105,11 +110,7 @@ extension AppDelegate {
                     model?.navigate(delta)
                 }
             }
-            place(
-                panel,
-                NSRect(
-                    x: screen.visibleFrame.minX, y: screen.visibleFrame.minY, width: 48,
-                    height: screen.visibleFrame.height))
+            place(panel, NSRect(x: area.minX, y: area.minY, width: 48, height: area.height))
             if raise || !panel.isVisible { panel.orderFrontRegardless() }
             railPanels[d.id] = panel
             if model.commandDisplay == d.id {
@@ -117,11 +118,7 @@ extension AppDelegate {
                 if commandPanels[d.id] == nil {
                     commands.contentView = NSHostingView(rootView: CommandsView(model: model, displayID: d.id))
                 }
-                place(
-                    commands,
-                    NSRect(
-                        x: screen.visibleFrame.minX + 48, y: screen.visibleFrame.minY, width: 224,
-                        height: screen.visibleFrame.height))
+                place(commands, NSRect(x: area.minX + 48, y: area.minY, width: 224, height: area.height))
                 if raise || !commands.isVisible { commands.orderFrontRegardless() }
                 commandPanels[d.id] = commands
             } else {
@@ -137,7 +134,7 @@ extension AppDelegate {
         var needed = Set<String>()
         let top = NSScreen.screens.first?.frame.maxY ?? 0
         if !model.frozenApps.isEmpty || !model.stuckWindows.isEmpty {
-            for d in model.displays {
+            for d in model.displays where !model.fullScreen.contains(d.id) {
                 let area = model.viewport(d)
                 for (id, rect) in model.workspaces[d.id]?.frames(in: area) ?? [:] {
                     guard let window = model.windows[id], model.frozenApps.contains(window.pid) || model.stuckWindows.contains(id),
@@ -211,6 +208,10 @@ extension AppDelegate {
         diskMapPanel?.setFrame(
             NSRect(x: left, y: top - area.maxY, width: model.diskMapWidth(display), height: area.height),
             display: true)
+        guard model.performanceShown else {
+            diskMapPanel?.orderOut(nil)
+            return
+        }
         if diskMapPanel?.isVisible == false {
             diskMapPanel?.orderFrontRegardless()
             diskMapPanel?.makeKey()
@@ -246,7 +247,7 @@ extension AppDelegate {
         let width = min(model.performanceWidth, max(400, area.width - 64))
         performancePanel?.setFrame(
             NSRect(x: area.minX + 48, y: top - area.maxY, width: width, height: area.height), display: true)
-        performancePanel?.orderFrontRegardless()
+        if model.performanceShown { performancePanel?.orderFrontRegardless() } else { performancePanel?.orderOut(nil) }
     }
     func syncGuidePanel() {
         guard let id = model.guideDisplay, let display = model.displays.first(where: { $0.id == id }) else {
@@ -291,7 +292,7 @@ extension AppDelegate {
         let width = min(model.performanceWidth, max(400, area.width - 64))
         guidePanel?.setFrame(
             NSRect(x: area.minX + 48, y: top - area.maxY, width: width, height: area.height), display: true)
-        guidePanel?.orderFrontRegardless()
+        if model.guideShown { guidePanel?.orderFrontRegardless() } else { guidePanel?.orderOut(nil) }
     }
     func syncResizeHandles(raise: Bool) {
         var needed = Set<String>()
@@ -313,7 +314,7 @@ extension AppDelegate {
             if !panel.isVisible || (raise && !model.interacting) { panel.orderFrontRegardless() }
             resizePanels[key] = panel
         }
-        for d in model.displays {
+        for d in model.displays where !model.fullScreen.contains(d.id) {
             guard let space = model.workspaces[d.id] else { continue }
             let area = model.viewport(d)
             let frames = space.frames(in: area)
@@ -369,6 +370,9 @@ extension AppDelegate {
         let p = RailPanel(
             contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         configure(p)
+        // What belongs to the strip stays off full-screen apps. macOS keeps it off from the
+        // moment one takes the display, before Kolom hears of the new Space.
+        p.collectionBehavior = [.canJoinAllSpaces, .fullScreenNone, .ignoresCycle]
         return p
     }
     /// A clear panel takes clicks only where it has drawn, which for a handle is its
@@ -382,6 +386,9 @@ extension AppDelegate {
         let p = NSPanel(
             contentRect: .zero, styleMask: [.borderless, .nonactivatingPanel], backing: .buffered, defer: false)
         configure(p)
+        // What belongs to the strip stays off full-screen apps. macOS keeps it off from the
+        // moment one takes the display, before Kolom hears of the new Space.
+        p.collectionBehavior = [.canJoinAllSpaces, .fullScreenNone, .ignoresCycle]
         return p
     }
     func configure(_ panel: NSPanel) {

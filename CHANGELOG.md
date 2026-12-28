@@ -1,3 +1,8 @@
+## 0.2.43 — 2026-12-28
+
+- **Full-screen apps have the screen to themselves.** Kolom's rail stayed on top of an app in full screen, and took sideways scrolling from it. The rail, resize handles and cards now stay away until the app leaves full screen. Performance or the guide, if open, makes way too and comes back afterwards; asking for one while in full screen still shows it.
+- **Windows use the space of a Dock that hides itself.** macOS can go on keeping room for the Dock after it has hidden, and windows then ended 90 points too high. With "Automatically hide and show the Dock" on, windows now always reach down to the usual gap, and the Dock slides over them. A Dock that is always visible keeps its room.
+
 ## 0.2.42 — 2026-12-28
 
 - **No more gap beside a window that stays narrow.** Some windows have a widest size: Astropad Workbench stops at 480 points. Its column kept the width Kolom had asked for, which left an empty strip beside it. The column now closes up around the window. In a stack the widest window decides, and grids keep their even columns.

@@ -174,9 +174,9 @@ extension AppDelegate {
         if !model.enabled {
             item("Recover windows", #selector(restoreSession), enabled: model.permissionGranted && !model.restoring)
         }
-        item(model.performanceDisplay == nil ? "Performance…" : "Close performance", #selector(togglePerformance))
+        item(model.performanceShown ? "Close performance" : "Performance…", #selector(togglePerformance))
         item("Disk Map…", #selector(openDiskMap))
-        item(model.guideDisplay == nil ? "Kolom Guide…" : "Close guide", #selector(toggleGuide))
+        item(model.guideShown ? "Close guide" : "Kolom Guide…", #selector(toggleGuide))
         let theme = item("Appearance", nil)
         let themes = NSMenu()
         themes.autoenablesItems = false
