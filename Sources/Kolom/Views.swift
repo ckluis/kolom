@@ -166,17 +166,31 @@ struct FrozenCard: View {
     let icon: NSImage
     let trouble: Trouble
     let act: () -> Void
-    enum Trouble { case silent, misdrawn }
+    enum Trouble { case silent, misdrawn, stranded }
+    private var title: String {
+        switch trouble {
+        case .silent: "\(name) isn’t answering"
+        case .misdrawn: "\(name) is stuck off screen"
+        case .stranded: "\(name) is stuck here"
+        }
+    }
+    private var explanation: String {
+        switch trouble {
+        case .silent:
+            "Its window can’t be moved here until it does. macOS pauses apps when memory runs out. Force Quit would lose unsaved work."
+        case .misdrawn:
+            "Its window belongs here, but macOS keeps drawing it somewhere else. Quitting and reopening the app gives it a new window. It may ask you to save first."
+        case .stranded:
+            "Its window is scrolled out of view, but macOS keeps drawing it here. Quitting and reopening the app frees it. That ends what is running in it."
+        }
+    }
     var body: some View {
         VStack(alignment: .leading, spacing: 9) {
             HStack(spacing: 9) {
                 Image(nsImage: icon).resizable().frame(width: 28, height: 28)
-                Text(trouble == .silent ? "\(name) isn’t answering" : "\(name) is stuck off screen").font(.system(size: 14, weight: .semibold)).lineLimit(1)
+                Text(title).font(.system(size: 14, weight: .semibold)).lineLimit(1)
             }
-            Text(
-                trouble == .silent
-                    ? "Its window can’t be moved here until it does. macOS pauses apps when memory runs out. Force Quit would lose unsaved work."
-                    : "Its window belongs here, but macOS keeps drawing it somewhere else. Quitting and reopening the app gives it a new window. It may ask you to save first.")
+            Text(explanation)
                 .font(.system(size: 11.5)).foregroundColor(.secondary).fixedSize(horizontal: false, vertical: true)
             Spacer(minLength: 0)
             Button(trouble == .silent ? "Resume \(name)" : "Quit and Reopen \(name)", action: act).controlSize(.regular)

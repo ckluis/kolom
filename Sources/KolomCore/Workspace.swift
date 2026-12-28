@@ -237,6 +237,21 @@ public struct Workspace: Codable, Equatable {
         }
         return true
     }
+    /// The other way round: a window that will not get as wide as its column leaves an empty
+    /// strip beside it (Astropad Workbench stops at 480 points), so the column closes up around
+    /// it. `actualWidths` are those of every window in the column; in a stack the widest decides.
+    /// Small differences stay: a terminal rounds its width to whole characters. A grid keeps
+    /// its even columns.
+    @discardableResult public mutating func closeUpColumn(_ id: String, actualWidths: [String: Double]) -> Bool {
+        guard let c = columnIndex(id), columns[c].gridID == nil else { return false }
+        let widths = columns[c].tiles.compactMap { actualWidths[$0.id] }
+        guard widths.count == columns[c].tiles.count, let widest = widths.max(), widest.isFinite, widest > 0 else { return false }
+        let width = max(260, widest)
+        guard width < columns[c].width - Self.closeUpTolerance else { return false }
+        columns[c].width = width
+        return true
+    }
+    public static let closeUpTolerance: Double = 24
     /// Narrows columns wider than `maxWidth`, such as one carried over from a wider
     /// display or resized past the edge. macOS keeps a window within its display, so
     /// such a column can never be shown whole and its app looks like it refuses the

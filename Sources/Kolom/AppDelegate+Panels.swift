@@ -141,10 +141,12 @@ extension AppDelegate {
                 let area = model.viewport(d)
                 for (id, rect) in model.workspaces[d.id]?.frames(in: area) ?? [:] {
                     guard let window = model.windows[id], model.frozenApps.contains(window.pid) || model.stuckWindows.contains(id),
-                        let frame = frozenCardFrame(rect, viewport: area)
+                        let frame = frozenCardFrame(rect, viewport: area) ?? model.strandedCards[id]
                     else { continue }
                     needed.insert(id)
-                    let trouble: FrozenCard.Trouble = model.frozenApps.contains(window.pid) ? .silent : .misdrawn
+                    let trouble: FrozenCard.Trouble =
+                        model.frozenApps.contains(window.pid)
+                        ? .silent : frozenCardFrame(rect, viewport: area) == nil ? .stranded : .misdrawn
                     let panel = frozenPanels[id] ?? makePanel()
                     // The same place can go from one to the other: a resumed app's window can be stuck.
                     if (panel.contentView as? NSHostingView<FrozenCard>)?.rootView.trouble != trouble {

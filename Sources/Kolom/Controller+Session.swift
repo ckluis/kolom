@@ -44,6 +44,7 @@ extension KolomController {
         alertWatch.reset()
         drawnWatch.reset()
         stuckWindows = []
+        strandedCards = [:]
         workspaces =
             (try? Data(contentsOf: stateURL)).flatMap { try? JSONDecoder().decode([String: Workspace].self, from: $0) }
             ?? [:]

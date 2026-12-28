@@ -298,6 +298,9 @@ final class KolomController: ObservableObject {
     /// Windows macOS draws somewhere else than their app reports; a card in their places
     /// offers to open the app anew.
     @Published var stuckWindows: Set<String> = []
+    /// Those of them scrolled out of view but still drawn in it, over other windows: where
+    /// their card goes, on the window itself.
+    var strandedCards: [String: CGRect] = [:]
     /// Asks an app to quit, as from its own menu, and opens it again once it has.
     func reopen(_ pid: pid_t) {
         guard let app = NSRunningApplication(processIdentifier: pid), let url = app.bundleURL else { return }
@@ -557,6 +560,8 @@ final class KolomController: ObservableObject {
             defer {
                 if let gestureWindow, let beforeGesture { noteChange("dragging \(appName(gestureWindow))", from: beforeGesture) }
             }
+            var actualWidths: [String: Double] = [:]
+            for w in found { actualWidths[w.id] = Double(w.frame.width) }
             // Retained windows of busy apps carry stale frames; they are not readings.
             for w in found
             where w.pid != getpid() && !bridge.unresponsivePIDs.contains(w.pid)
@@ -617,6 +622,15 @@ final class KolomController: ObservableObject {
                                 workspaces[display.id]?.reveal(w.id, viewportWidth: viewport(display).width)
                             }
                             status = "Expanded the shared column to fit \(w.appName)’s accepted width"
+                        } else if previous.minX >= room.minX - 1, previous.maxX <= room.maxX + 1,
+                            // Only wholly in view: at the edge of the screen some apps limit a size
+                            // they take elsewhere.
+                            workspaces[display.id]?.closeUpColumn(
+                                w.id, actualWidths: actualWidths) == true
+                        {
+                            expected.removeValue(forKey: w.id)
+                            changed = true
+                            status = "\(w.appName) does not get wider · its column fits it now"
                         } else {
                             status =
                                 "\(w.appName) constrained its window geometry · leaving it stable instead of repeating moves"
@@ -780,21 +794,29 @@ final class KolomController: ObservableObject {
         redrawStuckWindows()
         writeLiveState()
     }
-    /// A window in view whose app reports the place Kolom gave it, but which is drawn elsewhere.
+    /// A window whose app reports the place Kolom gave it, but which is drawn elsewhere. One
+    /// scrolled out of view counts when it is drawn in view, where it covers other windows.
     func redrawStuckWindows() {
         guard enabled, !restoring, NSEvent.pressedMouseButtons == 0, Date() > scrollingUntil, Date() > displayIntentUntil else { return }
         let shown = bridge.desktopSignature().windows
         func near(_ a: CGRect, _ b: CGRect) -> Bool {
             abs(a.minX - b.minX) <= 4 && abs(a.minY - b.minY) <= 4 && abs(a.width - b.width) <= 4 && abs(a.height - b.height) <= 4
         }
+        func isInView(_ frame: CGRect) -> Bool {
+            displays.contains {
+                let part = $0.fullFrame.intersection(frame)
+                return !part.isNull && part.width > DrawnWatch.tolerance && part.height > DrawnWatch.tolerance
+            }
+        }
         let readings = windows.values.compactMap { w -> DrawnWatch.Reading? in
-            guard w.pid != getpid(), !offStrip.contains(w.id), !absentWindows.contains(w.id),
+            guard w.pid != getpid(), !absentWindows.contains(w.id),
                 !bridge.unresponsivePIDs.contains(w.pid), !bridge.isMoving(w.id), !bridge.isUnfinished(w.id),
                 let expected = expected[w.id], abs(expected.minX - w.frame.minX) <= 4, abs(expected.minY - w.frame.minY) <= 4,
                 let number = windowServerNumber(fromID: w.id, pid: w.pid),
                 let drawn = shown.first(where: { $0.number == number && $0.pid == w.pid }),
                 // Two windows of an app can be taken for each other; then one is drawn there.
-                !shown.contains(where: { $0.pid == w.pid && $0.number != number && near($0.frame, w.frame) })
+                !shown.contains(where: { $0.pid == w.pid && $0.number != number && near($0.frame, w.frame) }),
+                !offStrip.contains(w.id) || near(drawn.frame, w.frame) || isInView(drawn.frame)
             else { return nil }
             return DrawnWatch.Reading(id: w.id, reported: w.frame, drawn: drawn.frame)
         }
@@ -804,11 +826,23 @@ final class KolomController: ObservableObject {
             bridge.nudge(w.element, of: w.pid, at: w.frame)
         }
         drawnWatch.retain(Set(windows.keys))
+        var cards: [String: CGRect] = [:]
+        for reading in readings where drawnWatch.stuck.contains(reading.id) && offStrip.contains(reading.id) {
+            guard let w = windows[reading.id], let number = windowServerNumber(fromID: w.id, pid: w.pid),
+                let index = shown.firstIndex(where: { $0.number == number }),
+                let display = displays.first(where: { $0.fullFrame.contains(CGPoint(x: reading.drawn.midX, y: reading.drawn.midY)) })
+            else { continue }
+            cards[w.id] = strandedCardFrame(reading.drawn, above: shown[..<index].map(\.frame), viewport: viewport(display))
+        }
+        let cardsMoved = cards != strandedCards
+        strandedCards = cards
         if drawnWatch.stuck != stuckWindows {
             for id in drawnWatch.stuck.subtracting(stuckWindows) {
                 logWindowEvent("stuck", id: id, detail: "macOS does not draw it where its app reports it")
             }
             stuckWindows = drawnWatch.stuck
+            layoutChanged?()
+        } else if cardsMoved {
             layoutChanged?()
         }
         // Look again soon rather than at the next periodic check: the user is waiting for it.
