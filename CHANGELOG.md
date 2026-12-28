@@ -1,3 +1,8 @@
+## 0.2.42 — 2026-12-28
+
+- **No more gap beside a window that stays narrow.** Some windows have a widest size: Astropad Workbench stops at 480 points. Its column kept the width Kolom had asked for, which left an empty strip beside it. The column now closes up around the window. In a stack the widest window decides, and grids keep their even columns.
+- **A scrolled-away window that macOS keeps drawing in view is noticed.** Kolom looked for windows drawn in the wrong place only among those in view, so one that belonged past the edge could sit over the others without a word. Kolom now nudges it once, and if that does not help puts a card on it that offers to quit and reopen the app. The card goes away while another window is in front.
+
 ## 0.2.41 — 2026-12-26
 
 - **Ask Kolom understands what you mean.** It now sees which windows are open, with their titles and kinds of app, so it can work with ordinary words:

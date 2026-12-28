@@ -42,5 +42,13 @@ func drawnWatchChecks() {
     XCTAssertTrue(watch.toNudge(reading(place, place.offsetBy(dx: 40, dy: 0)), at: 1).isEmpty)
     XCTAssertTrue(watch.toNudge(reading(place, place.offsetBy(dx: 1, dy: 0)), at: 2).isEmpty)
     XCTAssertFalse(watch.isWaiting)
+
+    // Parked past the right edge but drawn over the left of the screen (Terminal, 28 December 2026).
+    let view = CGRect(x: 64, y: 46, width: 1840, height: 1018)
+    let stranded = CGRect(x: 0, y: 0, width: 643, height: 1024)
+    let card = strandedCardFrame(stranded, above: [CGRect(x: 793, y: 46, width: 1518, height: 1018)], viewport: view)
+    XCTAssertTrue(card.map { stranded.contains($0) && view.contains($0) } ?? false)
+    // Another window is in front of it there.
+    XCTAssertTrue(strandedCardFrame(stranded, above: [CGRect(x: 137, y: 46, width: 640, height: 1018)], viewport: view) == nil)
     print("PASS: a window drawn away from where its app reports it is found, nudged once, then reported as stuck")
 }

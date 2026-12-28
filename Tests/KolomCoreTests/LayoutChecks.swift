@@ -251,6 +251,27 @@ func layoutChecks() throws {
         "PASS: accepted native width expands the shared column and preserves the next-column gap, including oversized windows"
     )
 
+    // Astropad Workbench stops at 480 pt, in a column of 640: 160 pt stayed empty beside it.
+    var narrow = Workspace(columns: [
+        Column(width: 640, tiles: [Tile("workbench")]), Column(width: 640, tiles: [Tile("a"), Tile("b")]),
+    ])
+    XCTAssertTrue(narrow.closeUpColumn("workbench", actualWidths: ["workbench": 480]))
+    let closed = narrow.frames(in: CGRect(x: 64, y: 46, width: 1840, height: 1018))
+    XCTAssertEqual(closed["workbench"]!.width, 480)
+    XCTAssertEqual(closed["a"]!.minX, closed["workbench"]!.maxX + 16)
+    XCTAssertFalse(narrow.closeUpColumn("workbench", actualWidths: ["workbench": 480]))
+    // Whole characters of a terminal; a stack whose other window fills it, or is not known.
+    XCTAssertFalse(narrow.closeUpColumn("workbench", actualWidths: ["workbench": 472]))
+    XCTAssertFalse(narrow.closeUpColumn("a", actualWidths: ["a": 480, "b": 640]))
+    XCTAssertFalse(narrow.closeUpColumn("a", actualWidths: ["a": 480]))
+    XCTAssertTrue(narrow.closeUpColumn("a", actualWidths: ["a": 480, "b": 520]))
+    XCTAssertEqual(narrow.columns.map(\.width), [480, 520])
+    XCTAssertFalse(narrow.closeUpColumn("a", actualWidths: ["a": .nan, "b": .nan]))
+    var grid = Workspace()
+    _ = grid.appendGrid(["g1", "g2"], columns: 2, rows: 1, name: "g", viewport: CGSize(width: 1840, height: 1018))
+    XCTAssertFalse(grid.closeUpColumn("g1", actualWidths: ["g1": 480]))
+    print("PASS: a column closes up around a window that will not get as wide")
+
     // A cmux column of 1939 pt on a 1920 pt display (viewport 1840): macOS clamped the
     // window to 1856 on every pass and the next columns sat off-strip.
     var tooWide = Workspace(columns: [

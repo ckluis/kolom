@@ -70,6 +70,13 @@ public func frozenCardFrame(_ window: CGRect, viewport: CGRect) -> CGRect? {
         height: size.height)
 }
 
+/// Where that card goes on a window scrolled out of view that macOS still draws in view: over
+/// the window itself, unless another window (`above`, those in front of it) is there already.
+public func strandedCardFrame(_ drawn: CGRect, above: [CGRect], viewport: CGRect) -> CGRect? {
+    guard let card = frozenCardFrame(drawn, viewport: viewport), !above.contains(where: { $0.intersects(card) }) else { return nil }
+    return card
+}
+
 /// Windows from the saved layout keep their place while Kolom starts. The first
 /// passes can miss windows (apps slow to answer a new process, often right after
 /// an update), and a window found later would otherwise join the end of the strip.
