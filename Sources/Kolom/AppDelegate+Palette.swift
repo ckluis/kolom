@@ -338,10 +338,10 @@ extension AppDelegate {
             syncAppearance()
             return done(true, "\(theme) theme")
         case .guide:
-            if model.guideDisplay == nil { model.toggleGuide() }
+            if !model.guideShown { model.toggleGuide() }
             return done(true, "Opened the guide")
         case .performance:
-            if model.performanceDisplay == nil { model.togglePerformance() }
+            if !model.performanceShown { model.togglePerformance() }
             return done(true, "Opened Performance")
         case .pause:
             guard model.enabled else { return done(false, "Kolom is already paused.") }

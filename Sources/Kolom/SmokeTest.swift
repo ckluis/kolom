@@ -431,7 +431,26 @@ final class SmokeTest {
         }), let handle = delegate.resizePanels["width-" + column.id.uuidString]?.contentView as? ResizeHandle
         else { return "no handle to try" }
         guard handle.value?() == column.width else { return "the handle reports another width" }
-        return checkFrozenCards() ?? checkGaps() ?? checkAsk() ?? checkSetups()
+        return checkFullScreen() ?? checkFrozenCards() ?? checkGaps() ?? checkAsk() ?? checkSetups()
+    }
+    /// A full-screen app has its display to itself; what was there comes back after it.
+    private func checkFullScreen() -> String? {
+        let rails = delegate.railPanels.count, handles = delegate.resizePanels.count
+        guard delegate.railPanels.values.allSatisfy({ $0.collectionBehavior.contains(.fullScreenNone) }) else {
+            return "the rail follows apps into full screen"
+        }
+        model.fullScreen = Set(model.displays.map(\.id))
+        model.frozenApps = [getpid()]
+        delegate.syncStripPanels()
+        let left = delegate.railPanels.count + delegate.resizePanels.count + delegate.frozenPanels.count
+        model.fullScreen = []
+        model.frozenApps = []
+        delegate.syncStripPanels()
+        guard left == 0 else { return "\(left) panels over full-screen apps" }
+        guard delegate.railPanels.count == rails, delegate.resizePanels.count == handles else {
+            return "the rail or handles did not return after full screen"
+        }
+        return nil
     }
     /// An app that stops answering has a card in each of its places in view, and none after.
     private func checkFrozenCards() -> String? {

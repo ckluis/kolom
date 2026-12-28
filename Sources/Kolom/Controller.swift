@@ -42,6 +42,14 @@ final class KolomController: ObservableObject {
     /// The Disk Map, a wide panel beside Performance on the same display.
     @Published var diskMap: DiskMapModel.Target?
     var diskMapShown: Bool { diskMap != nil && performanceDisplay != nil }
+    /// Displays showing a full-screen app, and those whose Performance or guide is out of
+    /// its way until it leaves full screen or the panel is asked for there.
+    var fullScreen: Set<String> = []
+    @Published var sidePanelsAway: Set<String> = []
+    var performanceShown: Bool { performanceDisplay.map { !sidePanelsAway.contains($0) } ?? false }
+    var guideShown: Bool { guideDisplay.map { !sidePanelsAway.contains($0) } ?? false }
+    /// The Dock setting the displays were last measured with.
+    var dockHid = KolomController.dockHides
     @Published var status = "Demo mode · your desktop is unchanged"
     @Published var permissionGranted = false
     @Published var permissionDetails = ""
@@ -222,6 +230,8 @@ final class KolomController: ObservableObject {
                 self.writeLiveState()
                 return
             }
+            // macOS need not report a display change when the Dock starts or stops hiding.
+            if self.suspension == nil, self.dockHid != Self.dockHides { self.screensChanged() }
             if trusted, self.suspension == nil, !self.needsFullPass() {
                 // Mid-scroll the last snapshot no longer holds; leave it to age.
                 if Date() >= self.scrollingUntil { self.touchLiveState() }

@@ -10,7 +10,7 @@ extension KolomController {
         max(520, min(1200, display.frame.width - 48 - performanceWidth - 400))
     }
     func openDiskMap(_ target: DiskMapModel.Target) {
-        if performanceDisplay == nil { togglePerformance() }
+        if !performanceShown { togglePerformance() }
         diskMap = target
         if enabled, let id = performanceDisplay, let d = displays.first(where: { $0.id == id }),
             let focus = workspaces[id]?.focus
@@ -67,7 +67,9 @@ extension KolomController {
     func togglePerformance(_ displayID: String? = nil) {
         let target = displayID ?? pointerDisplay()?.id ?? displays.first?.id
         guard let target else { return }
-        performanceDisplay = performanceDisplay == target ? nil : target
+        // Out of a full-screen app's way: asking for it brings it back, not closes it.
+        let away = sidePanelsAway.remove(target) != nil
+        performanceDisplay = performanceDisplay == target && !away ? nil : target
         if performanceDisplay == nil { diskMap = nil }
         guideDisplay = nil
         commandDisplay = nil
@@ -80,7 +82,8 @@ extension KolomController {
     func toggleGuide(_ displayID: String? = nil) {
         let target = displayID ?? pointerDisplay()?.id ?? displays.first?.id
         guard let target else { return }
-        guideDisplay = guideDisplay == target ? nil : target
+        let away = sidePanelsAway.remove(target) != nil
+        guideDisplay = guideDisplay == target && !away ? nil : target
         performanceDisplay = nil
         diskMap = nil
         commandDisplay = nil
